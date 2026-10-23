@@ -1,10 +1,10 @@
 dnl AM_PATH_SDL3([MINIMUM-VERSION])
 AC_DEFUN([AM_PATH_SDL3],
 [
-AC_ARG_ENABLE(sdl3,     [  --enable-sdl3           Enable SDL 2.x],
+AC_ARG_ENABLE(sdl3,     [  --enable-sdl3           Enable SDL 3.x],
 		    enable_sdl3enable=$enableval, enable_sdl3enable=no)
 
-  AH_TEMPLATE(C_SDL3,[Set to 1 to enable SDL 2.x support])
+  AH_TEMPLATE(C_SDL3,[Set to 1 to enable SDL 3.x support])
 
   SDL3_CONFIG=no
   if test x$enable_sdl3enable = xyes ; then
@@ -17,7 +17,7 @@ AC_ARG_ENABLE(sdl3,     [  --enable-sdl3           Enable SDL 2.x],
     # SDL3 does not provide a sdl3-config, must use pkg-config to find it
     if test x$manual_sdl3config = xno && \
         pkg-config --exists sdl3 ; then
-      SDL3_CFLAGS=`pkg-config sdl3 --cflags`
+      SDL3_CFLAGS="`pkg-config sdl3 --cflags` -I`pkg-config sdl3 --variable=includedir`/SDL3 -DSDL_ENABLE_OLD_NAMES"
       SDL3_LIBS=`pkg-config sdl3 --libs`
       AC_DEFINE(C_SDL3,1)
       AC_MSG_RESULT(found using pkg-config)

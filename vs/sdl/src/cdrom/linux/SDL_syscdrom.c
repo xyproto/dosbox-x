@@ -19,7 +19,9 @@
     Sam Lantinga
     slouken@libsdl.org
 */
+#if !defined(C_SDL3)
 #include "SDL_config.h"
+#endif
 
 #ifdef SDL_CDROM_LINUX
 
@@ -32,7 +34,7 @@
 #include <fcntl.h>
 #include <errno.h>
 #include <unistd.h>
-#ifdef __LINUX__
+#if defined(__LINUX__) || defined(SDL_PLATFORM_LINUX)
 #ifdef HAVE_LINUX_VERSION_H
 /* linux 2.6.9 workaround */
 #include <linux/version.h>
@@ -280,7 +282,7 @@ int  SDL_SYS_CDInit(void)
 	SDL_CDcaps.Close = SDL_SYS_CDClose;
 
 	/* Look in the environment for our CD-ROM drive list */
-	SDLcdrom = SDL_getenv("SDL_CDROM");	/* ':' separated list of devices */
+	SDLcdrom = (char *)SDL_getenv("SDL_CDROM");	/* ':' separated list of devices */
 	if ( SDLcdrom != NULL ) {
 		char *cdpath, *delim;
 		size_t len = SDL_strlen(SDLcdrom)+1;

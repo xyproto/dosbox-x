@@ -181,7 +181,7 @@ extern /*DECLSPEC*/ int /*SDLCALL*/ SDL_CDPause(SDL_CD *cdrom);
 /** Resume play
  *  @return returns 0, or -1 on error
  */
-extern DECLSPEC int /*SDLCALL*/ SDL_CDResume(SDL_CD *cdrom);
+extern /*DECLSPEC*/ int /*SDLCALL*/ SDL_CDResume(SDL_CD *cdrom);
 
 /** Stop play
  *  @return returns 0, or -1 on error

@@ -47,6 +47,14 @@
 #include "SDL_endian.h"
 #include "SDL_ttf.h"
 
+#include "sdl3_compat.h"
+
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+#define TTF_SurfacePalette(surface) SDL_GetSurfacePalette(surface)
+#else
+#define TTF_SurfacePalette(surface) ((surface)->format->palette)
+#endif
+
 /* FIXME: Right now we assume the gray-scale renderer Freetype is using
    supports 256 shades of gray, but we should instead key off of num_grays
    in the result FT_Bitmap after the FT_Render_Glyph() call. */
@@ -285,6 +293,7 @@ static void TTF_drawLine_Blended(const TTF_Font *font, const SDL_Surface *textbu
 	}
 }
 
+#if !SDL_VERSION_ATLEAST(3, 0, 0)
 /* rcg06192001 get linked library's version. */
 const SDL_version *TTF_Linked_Version(void)
 {
@@ -292,6 +301,7 @@ const SDL_version *TTF_Linked_Version(void)
 	SDL_TTF_VERSION(&linked_version);
 	return(&linked_version);
 }
+#endif
 
 /* This function tells the library whether UNICODE text is generally
    byteswapped.  A UNICODE BOM character at the beginning of a string
@@ -368,7 +378,11 @@ static unsigned long RWread(
 	if ( count == 0 ) {
 		return 0;
 	}
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+	return SDL_ReadIO( src, buffer, count );
+#else
 	return SDL_RWread( src, buffer, 1, (int)count );
+#endif
 }
 
 TTF_Font* TTF_OpenFontIndexRW( SDL_RWops *src, int freesrc, int ptsize, long index )
@@ -1337,7 +1351,7 @@ SDL_Surface *TTF_RenderUNICODE_Solid(TTF_Font *font,
 	dst_check = (Uint8*)textbuf->pixels + textbuf->pitch * textbuf->h;
 
 	/* Fill the palette with the foreground color */
-	palette = textbuf->format->palette;
+	palette = TTF_SurfacePalette(textbuf);
 	palette->colors[0].r = 255 - fg.r;
 	palette->colors[0].g = 255 - fg.g;
 	palette->colors[0].b = 255 - fg.b;
@@ -1471,7 +1485,7 @@ SDL_Surface *TTF_RenderGlyph_Solid(TTF_Font *font, Uint16 ch, SDL_Color fg)
 	}
 
 	/* Fill the palette with the foreground color */
-	palette = textbuf->format->palette;
+	palette = TTF_SurfacePalette(textbuf);
 	palette->colors[0].r = 255-fg.r;
 	palette->colors[0].g = 255-fg.g;
 	palette->colors[0].b = 255-fg.b;
@@ -1605,7 +1619,7 @@ SDL_Surface* TTF_RenderUNICODE_Shaded( TTF_Font* font,
 	dst_check = (Uint8*)textbuf->pixels + textbuf->pitch * textbuf->h;
 
 	/* Fill the palette with NUM_GRAYS levels of shading from bg to fg */
-	palette = textbuf->format->palette;
+	palette = TTF_SurfacePalette(textbuf);
 	rdiff = fg.r - bg.r;
 	gdiff = fg.g - bg.g;
 	bdiff = fg.b - bg.b;
@@ -1748,7 +1762,7 @@ SDL_Surface* TTF_RenderGlyph_Shaded( TTF_Font* font,
 	}
 
 	/* Fill the palette with NUM_GRAYS levels of shading from bg to fg */
-	palette = textbuf->format->palette;
+	palette = TTF_SurfacePalette(textbuf);
 	rdiff = fg.r - bg.r;
 	gdiff = fg.g - bg.g;
 	bdiff = fg.b - bg.b;

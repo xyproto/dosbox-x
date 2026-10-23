@@ -951,17 +951,17 @@ void ApplySetting(std::string pvar, std::string inputline, bool quiet) {
                         SDL_DisplayMode dm;
                         int w = 640,h = 480;
                         SDL_GetWindowSize(GFX_GetSDLWindow(), &w, &h);
-                        if (SDL_GetDesktopDisplayMode(GetDisplayNumber()?GetDisplayNumber()-1:0,&dm) == 0) {
+                        if (GFX_GetDesktopDisplayMode(GetDisplayNumber()?GetDisplayNumber()-1:0,&dm) == 0) {
                             posx = (dm.w - w)/2;
                             posy = (dm.h - h)/2;
                         }
                     }
                     if (GetDisplayNumber()>0) {
-                        int displays = SDL_GetNumVideoDisplays();
+                        int displays = GFX_GetNumDisplays();
                         SDL_Rect bound;
                         for( int i = 1; i <= displays; i++ ) {
                             bound = SDL_Rect();
-                            SDL_GetDisplayBounds(i-1, &bound);
+                            GFX_GetDisplayBounds(i-1, &bound);
                             if (i == GetDisplayNumber()) {
                                 posx += bound.x;
                                 posy += bound.y;

@@ -43,7 +43,9 @@
 # define INCL_DOSERRORS
 # define INCL_WINDIALOGS
 # include <os2.h>
+#if !defined(C_SDL3)
 # include <SDL_syswm.h>
+#endif
 #endif
 
 #if defined(WIN32)
@@ -1483,7 +1485,7 @@ void GFX_SDL_Overscan(void) {
             if ((Bitu)rect->h > (Bitu)sdl.overscan_width) { rect->h = (uint16_t)sdl.overscan_width; }
             if ((Bitu)sdl.clip.x > (Bitu)sdl.overscan_width) { rect->x += (int)sdl.clip.x-(int)sdl.overscan_width; rect->w -= (unsigned int)(2*((int)sdl.clip.x-(int)sdl.overscan_width)); }
 
-            if (sdl.surface->format->BitsPerPixel == 8) { // SDL_FillRect seems to have some issues with palettized hw surfaces
+            if (SDL_SURFACE_BITSPERPIXEL(sdl.surface) == 8) { // SDL_FillRect seems to have some issues with palettized hw surfaces
                 uint8_t* pixelptr = (uint8_t*)sdl.surface->pixels;
                 Bitu linepitch = sdl.surface->pitch;
                 for (Bitu i=0; i<4; i++) {
@@ -1698,13 +1700,13 @@ void PauseDOSBoxLoop(Bitu /*unused*/) {
 
             case SDL_QUIT: KillSwitch(true); break;
             case SDL_KEYDOWN:   // Must use Pause/Break or escape Key to resume.
-            if(event.key.keysym.sym == SDLK_PAUSE || event.key.keysym.sym == SDLK_ESCAPE) {
+            if(SDL_KEYSYM_SYM(event.key) == SDLK_PAUSE || SDL_KEYSYM_SYM(event.key) == SDLK_ESCAPE) {
 
                 paused = false;
                 GFX_SetTitle(-1,-1,-1,false);
                 break;
             }
-            else if (event.key.keysym.sym == SDLK_SPACE) { /* spacebar = single frame step */
+            else if (SDL_KEYSYM_SYM(event.key) == SDLK_SPACE) { /* spacebar = single frame step */
                 /* resume, but let the VGA code know to call us on vertical retrace */
                 paused = false;
                 pause_on_vsync = true;
@@ -1712,7 +1714,7 @@ void PauseDOSBoxLoop(Bitu /*unused*/) {
                 break;
             }
 #if defined (MACOSX) && !defined(C_SDL2)
-            if (event.key.keysym.sym == SDLK_q && (event.key.keysym.mod == KMOD_RMETA || event.key.keysym.mod == KMOD_LMETA) ) {
+            if (SDL_KEYSYM_SYM(event.key) == SDLK_q && (SDL_KEYSYM_MOD(event.key) == KMOD_RMETA || SDL_KEYSYM_MOD(event.key) == KMOD_LMETA) ) {
                 /* On macs, all apps exit when pressing cmd-q */
                 KillSwitch(true);
                 break;
@@ -1809,7 +1811,9 @@ SDL_Window* GFX_SetSDLWindowMode(uint16_t width, uint16_t height, SCREEN_TYPES s
         sdl.renderer = nullptr;
     }
     if (sdl.texture.pixelFormat) {
+#if !defined(C_SDL3)
         SDL_FreeFormat(sdl.texture.pixelFormat);
+#endif
         sdl.texture.pixelFormat = nullptr;
     }
     if (sdl.texture.texture) {
@@ -1867,14 +1871,31 @@ SDL_Window* GFX_SetSDLWindowMode(uint16_t width, uint16_t height, SCREEN_TYPES s
             SDL_DestroyWindow(sdl.window);
         }
 
+#if defined(C_SDL3)
         sdl.window = SDL_CreateWindow("",
-                                      SDL_WINDOWPOS_UNDEFINED_DISPLAY(sdl.displayNumber?sdl.displayNumber-1:0),
-                                      SDL_WINDOWPOS_UNDEFINED_DISPLAY(sdl.displayNumber?sdl.displayNumber-1:0),
+                                      width, height,
+                                      (GFX_IsFullscreen() ? SDL_WINDOW_FULLSCREEN : 0)
+                                      | ((screenType == SCREEN_OPENGL) ? SDL_WINDOW_OPENGL : 0) | (maximize && !TTF_using()? SDL_WINDOW_MAXIMIZED : 0)
+                                      | (SDL2_resize_enable ? SDL_WINDOW_RESIZABLE : 0)
+                                      | (dpi_aware_enable ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0));
+        if (sdl.window) {
+            const SDL_DisplayID display = GFX_GetDisplayID(sdl.displayNumber?sdl.displayNumber-1:0);
+            SDL_SetWindowPosition(sdl.window, SDL_WINDOWPOS_UNDEFINED_DISPLAY(display), SDL_WINDOWPOS_UNDEFINED_DISPLAY(display));
+            SDL_DisplayMode displayMode;
+            if (GFX_IsFullscreen() && !sdl.desktop.full.display_res &&
+                SDL_GetClosestFullscreenDisplayMode(display, width, height, 0.0f, false, &displayMode))
+                SDL_SetWindowFullscreenMode(sdl.window, &displayMode);
+        }
+#else
+        sdl.window = SDL_CreateWindow("",
+                                      SDL_WINDOWPOS_UNDEFINED_DISPLAY(GFX_GetDisplayID(sdl.displayNumber?sdl.displayNumber-1:0)),
+                                      SDL_WINDOWPOS_UNDEFINED_DISPLAY(GFX_GetDisplayID(sdl.displayNumber?sdl.displayNumber-1:0)),
                                       width, height,
                                       (GFX_IsFullscreen() ? (sdl.desktop.full.display_res ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_FULLSCREEN) : 0)
                                       | ((screenType == SCREEN_OPENGL) ? SDL_WINDOW_OPENGL : 0) | (maximize && !TTF_using()? SDL_WINDOW_MAXIMIZED : 0)
                                       | SDL_WINDOW_SHOWN | (SDL2_resize_enable ? SDL_WINDOW_RESIZABLE : 0)
                                       | (dpi_aware_enable ? SDL_WINDOW_ALLOW_HIGHDPI : 0));
+#endif
         if (sdl.window) {
             GFX_SetTitle(-1, -1, -1, false); //refresh title.
             if(saved_flags & SDL_WINDOW_MAXIMIZED) {
@@ -1898,7 +1919,7 @@ SDL_Window* GFX_SetSDLWindowMode(uint16_t width, uint16_t height, SCREEN_TYPES s
         if (screenType == SCREEN_OPENGL) {
             sdl_opengl.context = SDL_GL_CreateContext(sdl.window);
             if (sdl_opengl.context == NULL) LOG_MSG("WARNING: SDL2 unable to create GL context");
-            if (SDL_GL_MakeCurrent(sdl.window, sdl_opengl.context) != 0) LOG_MSG("WARNING: SDL2 unable to make current GL context");
+            if (SDL_FAILED(SDL_GL_MakeCurrent(sdl.window, sdl_opengl.context))) LOG_MSG("WARNING: SDL2 unable to make current GL context");
         }
 #endif
 
@@ -1924,6 +1945,22 @@ SDL_Window* GFX_SetSDLWindowMode(uint16_t width, uint16_t height, SCREEN_TYPES s
 #endif
 
     if (GFX_IsFullscreen()) {
+#if defined(C_SDL3)
+	if(isModeswicthSet) {
+		width = vga.draw.width;
+		height = vga.draw.height;
+	}
+
+        SDL_DisplayMode displayMode;
+        if (isModeswicthSet &&
+            SDL_GetClosestFullscreenDisplayMode(SDL_GetDisplayForWindow(sdl.window), width, height, 0.0f, false, &displayMode))
+            SDL_SetWindowFullscreenMode(sdl.window, &displayMode);
+        else
+            SDL_SetWindowFullscreenMode(sdl.window, NULL);
+
+        SDL_SetWindowFullscreen(sdl.window, true);
+        (void)flags;
+#else
         SDL_DisplayMode displayMode;
         SDL_GetWindowDisplayMode(sdl.window, &displayMode);
 
@@ -1938,6 +1975,7 @@ SDL_Window* GFX_SetSDLWindowMode(uint16_t width, uint16_t height, SCREEN_TYPES s
         SDL_SetWindowDisplayMode(sdl.window, &displayMode);
 
         SDL_SetWindowFullscreen(sdl.window, flags);
+#endif
     } else {
         SDL_SetWindowFullscreen(sdl.window, 0);
 
@@ -1955,7 +1993,7 @@ SDL_Window* GFX_SetSDLWindowMode(uint16_t width, uint16_t height, SCREEN_TYPES s
     if (screenType == SCREEN_OPENGL) {
         sdl_opengl.context = SDL_GL_CreateContext(sdl.window);
         if (sdl_opengl.context == NULL) LOG_MSG("WARNING: SDL2 unable to create GL context");
-        if (SDL_GL_MakeCurrent(sdl.window, sdl_opengl.context) != 0) LOG_MSG("WARNING: SDL2 unable to make current GL context");
+        if (SDL_FAILED(SDL_GL_MakeCurrent(sdl.window, sdl_opengl.context))) LOG_MSG("WARNING: SDL2 unable to make current GL context");
     }
 #endif
 
@@ -2120,7 +2158,7 @@ unsigned char GFX_Ashift;
 unsigned char GFX_bpp;
 
 unsigned int GFX_GetBShift() {
-    return sdl.surface->format->Bshift;
+    return SDL_SURFACE_FORMAT(sdl.surface)->Bshift;
 }
 
 void GFX_LogSDLState(void)
@@ -2129,29 +2167,29 @@ void GFX_LogSDLState(void)
         (unsigned)sdl.surface->w,(unsigned)sdl.surface->h,
         (unsigned)sdl.clip.w,(unsigned)sdl.clip.h,
         (unsigned)sdl.clip.x,(unsigned)sdl.clip.y,
-        (unsigned)sdl.surface->format->BitsPerPixel);
+        (unsigned)SDL_SURFACE_BITSPERPIXEL(sdl.surface));
     LOG(LOG_MISC,LOG_DEBUG)("   red: shift=%u mask=0x%08lx",
-        (unsigned)sdl.surface->format->Rshift,
-        (unsigned long)sdl.surface->format->Rmask);
+        (unsigned)SDL_SURFACE_FORMAT(sdl.surface)->Rshift,
+        (unsigned long)SDL_SURFACE_FORMAT(sdl.surface)->Rmask);
     LOG(LOG_MISC,LOG_DEBUG)("   green: shift=%u mask=0x%08lx",
-        (unsigned)sdl.surface->format->Gshift,
-        (unsigned long)sdl.surface->format->Gmask);
+        (unsigned)SDL_SURFACE_FORMAT(sdl.surface)->Gshift,
+        (unsigned long)SDL_SURFACE_FORMAT(sdl.surface)->Gmask);
     LOG(LOG_MISC,LOG_DEBUG)("   blue: shift=%u mask=0x%08lx",
-        (unsigned)sdl.surface->format->Bshift,
-        (unsigned long)sdl.surface->format->Bmask);
+        (unsigned)SDL_SURFACE_FORMAT(sdl.surface)->Bshift,
+        (unsigned long)SDL_SURFACE_FORMAT(sdl.surface)->Bmask);
     LOG(LOG_MISC,LOG_DEBUG)("   alpha: shift=%u mask=0x%08lx",
-        (unsigned)sdl.surface->format->Ashift,
-        (unsigned long)sdl.surface->format->Amask);
+        (unsigned)SDL_SURFACE_FORMAT(sdl.surface)->Ashift,
+        (unsigned long)SDL_SURFACE_FORMAT(sdl.surface)->Amask);
 
-    GFX_bpp = sdl.surface->format->BitsPerPixel;
-    GFX_Rmask = sdl.surface->format->Rmask;
-    GFX_Rshift = sdl.surface->format->Rshift;
-    GFX_Gmask = sdl.surface->format->Gmask;
-    GFX_Gshift = sdl.surface->format->Gshift;
-    GFX_Bmask = sdl.surface->format->Bmask;
-    GFX_Bshift = sdl.surface->format->Bshift;
-    GFX_Amask = sdl.surface->format->Amask;
-    GFX_Ashift = sdl.surface->format->Ashift;
+    GFX_bpp = SDL_SURFACE_BITSPERPIXEL(sdl.surface);
+    GFX_Rmask = SDL_SURFACE_FORMAT(sdl.surface)->Rmask;
+    GFX_Rshift = SDL_SURFACE_FORMAT(sdl.surface)->Rshift;
+    GFX_Gmask = SDL_SURFACE_FORMAT(sdl.surface)->Gmask;
+    GFX_Gshift = SDL_SURFACE_FORMAT(sdl.surface)->Gshift;
+    GFX_Bmask = SDL_SURFACE_FORMAT(sdl.surface)->Bmask;
+    GFX_Bshift = SDL_SURFACE_FORMAT(sdl.surface)->Bshift;
+    GFX_Amask = SDL_SURFACE_FORMAT(sdl.surface)->Amask;
+    GFX_Ashift = SDL_SURFACE_FORMAT(sdl.surface)->Ashift;
 }
 
 void GFX_TearDown(void) {
@@ -2342,7 +2380,7 @@ Bitu GFX_SetSize(Bitu width, Bitu height, Bitu flags, double scalex, double scal
         GFX_Start();
 
     if (!sdl.mouse.autoenable && !sdl.mouse.locked)
-        SDL_ShowCursor(sdl.mouse.autolock?SDL_DISABLE:SDL_ENABLE);
+        GFX_ShowCursor(sdl.mouse.autolock?SDL_DISABLE:SDL_ENABLE);
 
 #if defined(C_SDL2)
     if (diff && posx < 0 && posy < 0 && !(posx == -2 && posy == -2)) {
@@ -2350,11 +2388,11 @@ Bitu GFX_SetSize(Bitu width, Bitu height, Bitu flags, double scalex, double scal
             SDL_SetWindowPosition(sdl.window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
         else {
             int bx = 0, by = 0;
-            int displays = SDL_GetNumVideoDisplays();
+            int displays = GFX_GetNumDisplays();
             SDL_Rect bound;
             for( int i = 1; i <= displays; i++ ) {
                 bound = SDL_Rect();
-                SDL_GetDisplayBounds(i-1, &bound);
+                GFX_GetDisplayBounds(i-1, &bound);
                 if (i == sdl.displayNumber) {
                     bx = bound.x;
                     by = bound.y;
@@ -2362,7 +2400,7 @@ Bitu GFX_SetSize(Bitu width, Bitu height, Bitu flags, double scalex, double scal
                 }
             }
             SDL_DisplayMode dm;
-            if (SDL_GetDesktopDisplayMode(sdl.displayNumber?sdl.displayNumber-1:0,&dm) == 0) {
+            if (GFX_GetDesktopDisplayMode(sdl.displayNumber?sdl.displayNumber-1:0,&dm) == 0) {
                 bx += (dm.w - sdl.draw.width - sdl.clip.x)/2;
                 by += (dm.h - sdl.draw.height - sdl.clip.y)/2;
             }
@@ -2689,7 +2727,7 @@ void GFX_CaptureMouse(bool capture) {
         SDL_WM_GrabInput(SDL_GRAB_ON);
 #endif
         if (enable_hook_special_keys) DoExtendedKeyboardHook(true);
-        SDL_ShowCursor(SDL_DISABLE);
+        GFX_ShowCursor(SDL_DISABLE);
     } else {
         DoExtendedKeyboardHook(false);
 #if defined(C_SDL2)
@@ -2697,8 +2735,8 @@ void GFX_CaptureMouse(bool capture) {
 #else
         SDL_WM_GrabInput(SDL_GRAB_OFF);
 #endif
-        if (vmware_mouse) SDL_ShowCursor(SDL_DISABLE);
-        else if (sdl.mouse.autoenable || !sdl.mouse.autolock) SDL_ShowCursor(SDL_ENABLE);
+        if (vmware_mouse) GFX_ShowCursor(SDL_DISABLE);
+        else if (sdl.mouse.autoenable || !sdl.mouse.autolock) GFX_ShowCursor(SDL_ENABLE);
     }
         mouselocked=sdl.mouse.locked;
 
@@ -2727,7 +2765,7 @@ void GFX_UpdateSDLCaptureState(void) {
         SDL_WM_GrabInput(SDL_GRAB_ON);
 #endif
         if (enable_hook_special_keys) DoExtendedKeyboardHook(true);
-        SDL_ShowCursor(SDL_DISABLE);
+        GFX_ShowCursor(SDL_DISABLE);
     } else {
         DoExtendedKeyboardHook(false);
 #if defined(C_SDL2)
@@ -2735,7 +2773,7 @@ void GFX_UpdateSDLCaptureState(void) {
 #else
         SDL_WM_GrabInput(SDL_GRAB_OFF);
 #endif
-        if (sdl.mouse.autoenable || !sdl.mouse.autolock) SDL_ShowCursor(SDL_ENABLE);
+        if (sdl.mouse.autoenable || !sdl.mouse.autolock) GFX_ShowCursor(SDL_ENABLE);
     }
     CPU_Reset_AutoAdjust();
     GFX_SetTitle(-1,-1,-1,false);
@@ -2985,11 +3023,11 @@ void GFX_SwitchFullScreen(void)
                 SDL_SetWindowPosition(sdl.window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
             else if (posx != -2 || posy != -2) {
                 int bx = 0, by = 0;
-                int displays = SDL_GetNumVideoDisplays();
+                int displays = GFX_GetNumDisplays();
                 SDL_Rect bound;
                 for( int i = 1; i <= displays; i++ ) {
                     bound = SDL_Rect();
-                    SDL_GetDisplayBounds(i-1, &bound);
+                    GFX_GetDisplayBounds(i-1, &bound);
                     if (i == sdl.displayNumber) {
                         bx = bound.x;
                         by = bound.y;
@@ -2997,7 +3035,7 @@ void GFX_SwitchFullScreen(void)
                     }
                 }
                 SDL_DisplayMode dm;
-                if (SDL_GetDesktopDisplayMode(sdl.displayNumber?sdl.displayNumber-1:0,&dm) == 0) {
+                if (GFX_GetDesktopDisplayMode(sdl.displayNumber?sdl.displayNumber-1:0,&dm) == 0) {
                     bx += (dm.w - sdl.draw.width - sdl.clip.x)/2;
                     by += (dm.h - sdl.draw.height - sdl.clip.y)/2;
                 }
@@ -3223,7 +3261,7 @@ static bool GFX_GetSurfacePtrLock = false;
 unsigned char *GFX_GetSurfacePtr(size_t *pitch, unsigned int x, unsigned int y) {
     if (sdl.surface->pixels == NULL) {
         if (!GFX_GetSurfacePtrLock) {
-            if (SDL_MUSTLOCK(sdl.surface) && SDL_LockSurface(sdl.surface))
+            if (SDL_MUSTLOCK(sdl.surface) && SDL_FAILED(SDL_LockSurface(sdl.surface)))
                 return NULL;
 
             GFX_GetSurfacePtrLock = true;
@@ -3234,7 +3272,7 @@ unsigned char *GFX_GetSurfacePtr(size_t *pitch, unsigned int x, unsigned int y) 
     if (sdl.surface->pixels != NULL) {
         unsigned char *p = (unsigned char*)(sdl.surface->pixels);
         p += y * sdl.surface->pitch;
-        p += x * ((unsigned int)sdl.surface->format->BitsPerPixel >> 3U);
+        p += x * ((unsigned int)SDL_SURFACE_BITSPERPIXEL(sdl.surface) >> 3U);
         return p;
     }
 
@@ -3454,7 +3492,7 @@ void GFX_SetPalette(Bitu start,Bitu count,GFX_PalEntry * entries) {
 Bitu GFX_GetRGB(uint8_t red, uint8_t green, uint8_t blue) {
     switch (sdl.desktop.type) {
         case SCREEN_SURFACE:
-            return SDL_MapRGB(sdl.surface->format, red, green, blue);
+            return SDL_SURFACE_MAPRGB(sdl.surface, red, green, blue);
 
 #if C_OPENGL
         case SCREEN_OPENGL:
@@ -3481,7 +3519,7 @@ Bitu GFX_GetRGB(uint8_t red, uint8_t green, uint8_t blue) {
 #if defined(MACOSX) && defined(C_SDL2) && C_METAL
         case SCREEN_METAL: // pixelFormat = MTLPixelFormatBGRA8Unorm
 #endif
-            return SDL_MapRGB(sdl.surface->format, red, green, blue);
+            return SDL_SURFACE_MAPRGB(sdl.surface, red, green, blue);
         default:
             break;
     }
@@ -3738,6 +3776,12 @@ static void GUI_StartUp() {
 
 #if defined(C_SDL2)
     /* while we're here, SDL 2.0.5 has some issues with Linux/X11, encourage the user to update SDL2. */
+#if defined(C_SDL3)
+    {
+        const int v = SDL_GetVersion();
+        LOG(LOG_GUI,LOG_DEBUG)("SDL3 version %u.%u.%u",SDL_VERSIONNUM_MAJOR(v),SDL_VERSIONNUM_MINOR(v),SDL_VERSIONNUM_MICRO(v));
+    }
+#else
     {
         SDL_version v;
         SDL_GetVersion(&v);
@@ -3749,6 +3793,7 @@ static void GUI_StartUp() {
             LOG_MSG("WARNING: Your SDL2 library is known to have some issues with Linux/X11, please update your SDL2 library");
 # endif
     }
+#endif
 #endif
 
     AddExitFunction(AddExitFunctionFuncPair(GUI_ShutDown));
@@ -3841,7 +3886,7 @@ static void GUI_StartUp() {
 #if defined(C_SDL2)
     {
         SDL_DisplayMode dm;
-        if (SDL_GetDesktopDisplayMode(0/*FIXME display index*/,&dm) == 0) {
+        if (GFX_GetDesktopDisplayMode(0/*FIXME display index*/,&dm) == 0) {
             if (sdl.desktop.full.width == 0) {
                 sdl.desktop.full.width_auto = true;
                 sdl.desktop.full.width = dm.w;
@@ -3912,7 +3957,7 @@ static void GUI_StartUp() {
         sdl.desktop.full.height=height;
     }
     sdl.mouse.autoenable=section->Get_bool("autolock");
-    if (!sdl.mouse.autoenable && sdl.desktop.want_type != SCREEN_GAMELINK) SDL_ShowCursor(SDL_DISABLE);
+    if (!sdl.mouse.autoenable && sdl.desktop.want_type != SCREEN_GAMELINK) GFX_ShowCursor(SDL_DISABLE);
     sdl.mouse.autolock=false;
 
     const std::string feedback = section->Get_string("autolock_feedback");
@@ -3958,7 +4003,9 @@ static void GUI_StartUp() {
     SDL_SetHint(SDL_HINT_ALLOW_ALT_TAB_WHILE_GRABBED, "0");
 
     // Apply raw mouse input setting
+#if !defined(C_SDL3)
     SDL_SetHintWithPriority(SDL_HINT_MOUSE_RELATIVE_MODE_WARP, section->Get_bool("raw_mouse_input") ? "0" : "1", SDL_HINT_OVERRIDE);
+#endif
 #endif
 
     /* Get some Event handlers */
@@ -4337,7 +4384,7 @@ static void GUI_StartUp() {
     }
     sdl.deferred_resize = false;
     sdl.must_redraw_all = true;
-    sdl.desktop.bpp=sdl.surface->format->BitsPerPixel;
+    sdl.desktop.bpp=SDL_SURFACE_BITSPERPIXEL(sdl.surface);
     if (sdl.desktop.bpp==24)
         LOG_MSG("SDL: You are running in 24 bpp mode, this will slow down things!");
 #endif
@@ -4374,11 +4421,11 @@ static void GUI_StartUp() {
         SDL_SetWindowPosition(sdl.window, posx, y + posy);
 #else
         if (sdl.displayNumber>0) {
-            int displays = SDL_GetNumVideoDisplays();
+            int displays = GFX_GetNumDisplays();
             SDL_Rect bound;
             for( int i = 1; i <= displays; i++ ) {
                 bound = SDL_Rect();
-                SDL_GetDisplayBounds(i-1, &bound);
+                GFX_GetDisplayBounds(i-1, &bound);
                 if (i == sdl.displayNumber) {
                     posx += bound.x;
                     posy += bound.y;
@@ -4423,7 +4470,7 @@ void Mouse_AutoLock(bool enable) {
     sdl.mouse.autolock=enable;
     if (sdl.mouse.autoenable) sdl.mouse.requestlock=enable;
     else {
-        SDL_ShowCursor(enable?SDL_DISABLE:SDL_ENABLE);
+        GFX_ShowCursor(enable?SDL_DISABLE:SDL_ENABLE);
         sdl.mouse.requestlock=false;
     }
 }
@@ -4596,7 +4643,7 @@ void GFX_HandleVideoResize(int width, int height) {
     }
     else {
         SDL_DisplayMode dm;
-        if (SDL_GetDesktopDisplayMode(0/*FIXME display index*/,&dm) == 0) {
+        if (GFX_GetDesktopDisplayMode(0/*FIXME display index*/,&dm) == 0) {
             sdl.desktop.full.width = dm.w;
             sdl.desktop.full.height = dm.h;
             LOG_MSG("SDL2 reports desktop display mode %u x %u",dm.w,dm.h);
@@ -4803,7 +4850,7 @@ static void HandleMouseMotion(SDL_MouseMotionEvent * motion) {
         skipdraw=true;
         GFX_SDLMenuTrackHover(mainMenu,mainMenu.display_list.itemFromPoint(mainMenu,motion->x,motion->y));
         skipdraw=false;
-        SDL_ShowCursor(SDL_ENABLE);
+        GFX_ShowCursor(SDL_ENABLE);
 
         if (OpenGL_using() && mainMenu.needsRedraw()) {
 #if C_OPENGL
@@ -4847,7 +4894,7 @@ static void HandleMouseMotion(SDL_MouseMotionEvent * motion) {
         /* SDL1 has some sort of weird mouse warping bug in fullscreen mode no matter whether the mouse is captured or not (Windows, Linux/X11) */
         if (!sdl.mouse.locked && !sdl.desktop.fullscreen)
 #endif
-            SDL_ShowCursor(SDL_ENABLE);
+            GFX_ShowCursor(SDL_ENABLE);
 
         return;
     }
@@ -4884,7 +4931,7 @@ static void HandleMouseMotion(SDL_MouseMotionEvent * motion) {
         /* SDL1 has some sort of weird mouse warping bug in fullscreen mode no matter whether the mouse is captured or not (Windows, Linux/X11) */
         if (!vmware_mouse && !sdl.mouse.locked && !sdl.desktop.fullscreen)
 #endif
-            SDL_ShowCursor((isdown || inside) ? SDL_DISABLE : SDL_ENABLE);
+            GFX_ShowCursor((isdown || inside) ? SDL_DISABLE : SDL_ENABLE);
     }
     else if (!user_cursor_locked)
     {
@@ -4899,7 +4946,7 @@ static void HandleMouseMotion(SDL_MouseMotionEvent * motion) {
         /* SDL1 has some sort of weird mouse warping bug in fullscreen mode no matter whether the mouse is captured or not (Windows, Linux/X11) */
         if (!vmware_mouse && !sdl.mouse.locked && !sdl.desktop.fullscreen)
 #endif
-            SDL_ShowCursor(((!inside) || ((MOUSE_IsHidden()) && !(MOUSE_IsBeingPolled() || MOUSE_HasInterruptSub()))) ? SDL_ENABLE : SDL_DISABLE);
+            GFX_ShowCursor(((!inside) || ((MOUSE_IsHidden()) && !(MOUSE_IsBeingPolled() || MOUSE_HasInterruptSub()))) ? SDL_ENABLE : SDL_DISABLE);
     }
     Mouse_CursorMoved(xrel, yrel, x, y, emu);
     VMWARE_MousePosition(motion->x, motion->y);
@@ -4991,7 +5038,7 @@ static void HandleMouseButton(SDL_MouseButtonEvent * button, SDL_MouseMotionEven
     }
 
     if (button->button == SDL_BUTTON_LEFT) {
-        if (button->state == SDL_PRESSED) {
+        if (SDL_BUTTON_EVENT_STATE(*button) == SDL_PRESSED) {
             GFX_SDLMenuTrackHilight(mainMenu,mainMenu.menuUserHoverAt);
             if (mainMenu.menuUserHoverAt != DOSBoxMenu::unassigned_item_handle && mainMenu.get_item(mainMenu.menuUserHoverAt).is_enabled()) {
                 std::vector<DOSBoxMenu::item_handle_t> popup_stack;
@@ -5117,8 +5164,8 @@ static void HandleMouseButton(SDL_MouseButtonEvent * button, SDL_MouseMotionEven
                         case SDL_FINGERDOWN:
                             if (touchscreen_finger_lock == no_finger_id &&
                                 touchscreen_touch_lock == no_touch_id) {
-                                touchscreen_finger_lock = event.tfinger.fingerId;
-                                touchscreen_touch_lock = event.tfinger.touchId;
+                                touchscreen_finger_lock = SDL_FINGER_ID(event.tfinger);
+                                touchscreen_touch_lock = SDL_TOUCH_ID(event.tfinger);
                                 Sint32 x,y;
 
                                 x = (Sint32)(event.tfinger.x * currentWindowWidth);
@@ -5134,8 +5181,8 @@ static void HandleMouseButton(SDL_MouseButtonEvent * button, SDL_MouseMotionEven
                             }
                             break;
                         case SDL_FINGERUP:
-                            if (touchscreen_finger_lock == event.tfinger.fingerId &&
-                                touchscreen_touch_lock == event.tfinger.touchId) {
+                            if (touchscreen_finger_lock == SDL_FINGER_ID(event.tfinger) &&
+                                touchscreen_touch_lock == SDL_TOUCH_ID(event.tfinger)) {
                                 touchscreen_finger_lock = no_finger_id;
                                 touchscreen_touch_lock = no_touch_id;
                                 Sint32 x,y;
@@ -5153,8 +5200,8 @@ static void HandleMouseButton(SDL_MouseButtonEvent * button, SDL_MouseMotionEven
                             }
                             break;
                         case SDL_FINGERMOTION:
-                            if (touchscreen_finger_lock == event.tfinger.fingerId &&
-                                touchscreen_touch_lock == event.tfinger.touchId) {
+                            if (touchscreen_finger_lock == SDL_FINGER_ID(event.tfinger) &&
+                                touchscreen_touch_lock == SDL_TOUCH_ID(event.tfinger)) {
                                 Sint32 x,y;
 
                                 x = (Sint32)(event.tfinger.x * currentWindowWidth);
@@ -5178,14 +5225,14 @@ static void HandleMouseButton(SDL_MouseButtonEvent * button, SDL_MouseMotionEven
                             if (CheckQuit()) throw(0);
                             break;
                         case SDL_KEYUP:
-                            if (event.key.keysym.sym == SDLK_ESCAPE) {
+                            if (SDL_KEYSYM_SYM(event.key) == SDLK_ESCAPE) {
                                 choice_item = DOSBoxMenu::unassigned_item_handle;
                                 runloop = false;
                             }
                             break;
 #if defined(C_SDL2)
-                        case SDL_WINDOWEVENT:
-                            switch (event.window.event) {
+                        SDL_CASE_WINDOWEVENT:
+                            switch (SDL_WINDOW_EVENT_ID(event)) {
                                 case SDL_WINDOWEVENT_RESIZED:
                                     GFX_HandleVideoResize(event.window.data1, event.window.data2);
                                     runloop = false;
@@ -5475,7 +5522,7 @@ static void HandleMouseButton(SDL_MouseButtonEvent * button, SDL_MouseMotionEven
     else if (!inMenu)
         inputToScreen = GFX_CursorInOrNearScreen(button->x, button->y);
 
-    switch (button->state) {
+    switch (SDL_BUTTON_EVENT_STATE(*button)) {
     case SDL_PRESSED:
         if (inMenu || !inputToScreen) return;
 #if defined(WIN32) || defined(MACOSX) || defined(C_SDL2)
@@ -5658,6 +5705,16 @@ void GFX_LosingFocus(void) {
     DoExtendedKeyboardHook(false);
 }
 
+int GFX_ShowCursor(int toggle) {
+#if defined(C_SDL3)
+    if (toggle == SDL_ENABLE) SDL_ShowCursor();
+    else if (toggle == SDL_DISABLE) SDL_HideCursor();
+    return SDL_CursorVisible() ? SDL_ENABLE : SDL_DISABLE;
+#else
+    return SDL_ShowCursor(toggle);
+#endif
+}
+
 bool GFX_IsFullscreen(void) {
     return sdl.desktop.fullscreen;
 }
@@ -5724,7 +5781,10 @@ void SetIMPosition() {
 #else
             rect.y--;
 #endif
-#if defined(C_SDL2)
+#if defined(C_SDL3)
+        rect.w = 0;
+        SDL_SetTextInputArea(sdl.window, &rect, 0);
+#elif defined(C_SDL2)
         rect.w = 0;
         SDL_SetTextInputRect(&rect);
 #else
@@ -5756,7 +5816,11 @@ static void FingerToFakeMouseMotion(SDL_TouchFingerEvent * finger) {
 
         memset(&fakeb,0,sizeof(fakeb));
 
+#if defined(C_SDL3)
+        fakeb.down = (finger->type == SDL_FINGERDOWN);
+#else
         fakeb.state = (finger->type == SDL_FINGERDOWN) ? SDL_PRESSED : SDL_RELEASED;
+#endif
         fakeb.button = SDL_BUTTON_LEFT;
         fakeb.x = fake.x;
         fakeb.y = fake.y;
@@ -5777,22 +5841,22 @@ static void HandleTouchscreenFinger(SDL_TouchFingerEvent * finger) {
     if (finger->type == SDL_FINGERDOWN) {
         if (touchscreen_finger_lock == no_finger_id &&
             touchscreen_touch_lock == no_touch_id) {
-            touchscreen_finger_lock = finger->fingerId;
-            touchscreen_touch_lock = finger->touchId;
+            touchscreen_finger_lock = SDL_FINGER_ID(*finger);
+            touchscreen_touch_lock = SDL_TOUCH_ID(*finger);
             FingerToFakeMouseMotion(finger);
         }
     }
     else if (finger->type == SDL_FINGERUP) {
-        if (touchscreen_finger_lock == finger->fingerId &&
-            touchscreen_touch_lock == finger->touchId) {
+        if (touchscreen_finger_lock == SDL_FINGER_ID(*finger) &&
+            touchscreen_touch_lock == SDL_TOUCH_ID(*finger)) {
             touchscreen_finger_lock = no_finger_id;
             touchscreen_touch_lock = no_touch_id;
             FingerToFakeMouseMotion(finger);
         }
     }
     else if (finger->type == SDL_FINGERMOTION) {
-        if (touchscreen_finger_lock == finger->fingerId &&
-            touchscreen_touch_lock == finger->touchId) {
+        if (touchscreen_finger_lock == SDL_FINGER_ID(*finger) &&
+            touchscreen_touch_lock == SDL_TOUCH_ID(*finger)) {
             FingerToFakeMouseMotion(finger);
         }
     }
@@ -5959,7 +6023,7 @@ void GFX_Events() {
         /* SDL2 hack: There seems to be a problem where calling the SetWindowSize function,
            even for the same size, still causes a resize event, and sometimes for no apparent
            reason, will cause an endless feed of Windows Restored events. */
-        if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_RESTORED) {
+        if (SDL_IS_WINDOW_EVENT(event) && SDL_WINDOW_EVENT_ID(event) == SDL_WINDOWEVENT_RESTORED) {
             if (eatRestoredWindow) continue;
         }
         else {
@@ -6030,8 +6094,8 @@ void GFX_Events() {
             }
             break;
 #endif
-        case SDL_WINDOWEVENT:
-            switch (event.window.event) {
+        SDL_CASE_WINDOWEVENT:
+            switch (SDL_WINDOW_EVENT_ID(event)) {
             case SDL_WINDOWEVENT_MOVED:
 #if defined(USE_TTF)
                 if (ttf.inUse)
@@ -6101,7 +6165,7 @@ void GFX_Events() {
              * i.e. has the window been minimised or made inactive?
              */
             if (sdl.priority.nofocus == PRIORITY_LEVEL_PAUSE) {
-                if ((event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) || (event.window.event == SDL_WINDOWEVENT_MINIMIZED)) {
+                if ((SDL_WINDOW_EVENT_ID(event) == SDL_WINDOWEVENT_FOCUS_LOST) || (SDL_WINDOW_EVENT_ID(event) == SDL_WINDOWEVENT_MINIMIZED)) {
                     /* Window has lost focus, pause the emulator.
                      * This is similar to what PauseDOSBox() does, but the exit criteria is different.
                      * Instead of waiting for the user to hit Alt-Break, we wait for the window to
@@ -6130,10 +6194,10 @@ void GFX_Events() {
                         case SDL_QUIT:
                             if (CheckQuit()) throw(0);
                             break; // a bit redundant at linux at least as the active events gets before the quit event.
-                        case SDL_WINDOWEVENT:     // wait until we get window focus back
-                            if ((ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST) || (ev.window.event == SDL_WINDOWEVENT_MINIMIZED) || (ev.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) || (ev.window.event == SDL_WINDOWEVENT_RESTORED) || (ev.window.event == SDL_WINDOWEVENT_EXPOSED)) {
+                        SDL_CASE_WINDOWEVENT:     // wait until we get window focus back
+                            if ((SDL_WINDOW_EVENT_ID(ev) == SDL_WINDOWEVENT_FOCUS_LOST) || (SDL_WINDOW_EVENT_ID(ev) == SDL_WINDOWEVENT_MINIMIZED) || (SDL_WINDOW_EVENT_ID(ev) == SDL_WINDOWEVENT_FOCUS_GAINED) || (SDL_WINDOW_EVENT_ID(ev) == SDL_WINDOWEVENT_RESTORED) || (SDL_WINDOW_EVENT_ID(ev) == SDL_WINDOWEVENT_EXPOSED)) {
                                 // We've got focus back, so unpause and break out of the loop
-                                if ((ev.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) || (ev.window.event == SDL_WINDOWEVENT_RESTORED) || (ev.window.event == SDL_WINDOWEVENT_EXPOSED)) {
+                                if ((SDL_WINDOW_EVENT_ID(ev) == SDL_WINDOWEVENT_FOCUS_GAINED) || (SDL_WINDOW_EVENT_ID(ev) == SDL_WINDOWEVENT_RESTORED) || (SDL_WINDOW_EVENT_ID(ev) == SDL_WINDOWEVENT_EXPOSED)) {
                                     paused = false;
                                     GFX_SetTitle(-1,-1,-1,false);
                                 }
@@ -6144,7 +6208,7 @@ void GFX_Events() {
                                  */
                                 KEYBOARD_AddKey(KBD_leftalt, false);
                                 KEYBOARD_AddKey(KBD_rightalt, false);
-                                if (ev.window.event == SDL_WINDOWEVENT_RESTORED) {
+                                if (SDL_WINDOW_EVENT_ID(ev) == SDL_WINDOWEVENT_RESTORED) {
                                     // We may need to re-create a texture and more
                                     GFX_ResetScreen();
                                 }
@@ -6194,7 +6258,7 @@ void GFX_Events() {
 		case SDL_MOUSEWHEEL:
             if (sdl.desktop.type == SCREEN_GAMELINK) break;
 			if (wheel_key && (wheel_guest || !dos_kernel_disabled)) {
-				if(event.wheel.y > 0) {
+				if(SDL_WHEEL_Y(event) > 0) {
 #if defined (WIN32) && !defined(HX_DOS)
                     if (wheel_key<4) {
                         INPUT ip = {0};
@@ -6221,7 +6285,7 @@ void GFX_Events() {
                         if (wheel_key >= 4 && wheel_key <= 6 && ctrlup) KEYBOARD_AddKey(KBD_leftctrl, false);
                         KEYBOARD_AddKey(wheel_key==2||wheel_key==5?KBD_left:(wheel_key==3||wheel_key==6?KBD_pageup:KBD_up), false);
                     }
-				} else if(event.wheel.y < 0) {
+				} else if(SDL_WHEEL_Y(event) < 0) {
 #if defined (WIN32) && !defined(HX_DOS)
                     if (wheel_key<4) {
                         INPUT ip = {0};
@@ -6250,7 +6314,7 @@ void GFX_Events() {
                     }
 				}
 			} else
-                HandleMouseWheel(event.wheel.direction == SDL_MOUSEWHEEL_NORMAL, event.wheel.y);
+                HandleMouseWheel(event.wheel.direction == SDL_MOUSEWHEEL_NORMAL, SDL_WHEEL_Y(event));
 			break;
 #if (defined(WIN32) && !defined(HX_DOS) || defined(LINUX) && C_X11 || defined(MACOSX)) && (defined(C_SDL2) || defined(SDL_DOSBOX_X_SPECIAL))
         case SDL_TEXTEDITING:
@@ -6297,25 +6361,25 @@ void GFX_Events() {
         case SDL_KEYUP:
             if (sdl.desktop.type == SCREEN_GAMELINK) break;
 #if defined (WIN32) || defined(MACOSX) || defined(C_SDL2)
-            if (event.key.keysym.sym==SDLK_LALT) sdl.laltstate = event.key.type;
-            if (event.key.keysym.sym==SDLK_RALT) sdl.raltstate = event.key.type;
-            if (event.key.keysym.sym==SDLK_LCTRL) sdl.lctrlstate = event.key.type;
-            if (event.key.keysym.sym==SDLK_RCTRL) sdl.rctrlstate = event.key.type;
-            if (event.key.keysym.sym==SDLK_LSHIFT) sdl.lshiftstate = event.key.type;
-            if (event.key.keysym.sym==SDLK_RSHIFT) sdl.rshiftstate = event.key.type;
+            if (SDL_KEYSYM_SYM(event.key)==SDLK_LALT) sdl.laltstate = event.key.type;
+            if (SDL_KEYSYM_SYM(event.key)==SDLK_RALT) sdl.raltstate = event.key.type;
+            if (SDL_KEYSYM_SYM(event.key)==SDLK_LCTRL) sdl.lctrlstate = event.key.type;
+            if (SDL_KEYSYM_SYM(event.key)==SDLK_RCTRL) sdl.rctrlstate = event.key.type;
+            if (SDL_KEYSYM_SYM(event.key)==SDLK_LSHIFT) sdl.lshiftstate = event.key.type;
+            if (SDL_KEYSYM_SYM(event.key)==SDLK_RSHIFT) sdl.rshiftstate = event.key.type;
             if (event.type == SDL_KEYDOWN && isModifierApplied())
-                ClipKeySelect(event.key.keysym.sym);
+                ClipKeySelect(SDL_KEYSYM_SYM(event.key));
             if(dos.im_enable_flag) {
 #if defined(MACOSX)
                 if(event.type == SDL_KEYDOWN && IME_GetEnable()) {
                     // Enter, BS, TAB, <-, ->
-                    if(event.key.keysym.sym == 0x0d || event.key.keysym.sym == 0x08 || event.key.keysym.sym == 0x09 || (event.key.keysym.scancode >= 0x4f && event.key.keysym.scancode <= 0x52)) {
+                    if(SDL_KEYSYM_SYM(event.key) == 0x0d || SDL_KEYSYM_SYM(event.key) == 0x08 || SDL_KEYSYM_SYM(event.key) == 0x09 || (SDL_KEYSYM_SCANCODE(event.key) >= 0x4f && SDL_KEYSYM_SCANCODE(event.key) <= 0x52)) {
                         if(ime_text.size() != 0) {
                             break;
                         }
                     } else {
-                        if(event.key.keysym.scancode == 0x2c && ime_text.size() == 0 && dos.loaded_codepage == 932) {
-                            if((event.key.keysym.mod & 0x03) == 0) {
+                        if(SDL_KEYSYM_SCANCODE(event.key) == 0x2c && ime_text.size() == 0 && dos.loaded_codepage == 932) {
+                            if((SDL_KEYSYM_MOD(event.key) & 0x03) == 0) {
                                 // Zenkaku space
                                 BIOS_AddKeyToBuffer(0xf100 | 0x81);
                                 BIOS_AddKeyToBuffer(0xf000 | 0x40);
@@ -6327,7 +6391,7 @@ void GFX_Events() {
                 }
 #endif
                 // Hankaku/Zenkaku
-                if(event.key.keysym.scancode == 0x35) {
+                if(SDL_KEYSYM_SCANCODE(event.key) == 0x35) {
                     MAPPER_CheckKeyboardLayout();
                     if (isJPkeyboard) break;
                 }
@@ -6335,9 +6399,9 @@ void GFX_Events() {
 #endif
 #if defined (MACOSX)
             /* On macs CMD-Q is the default key to close an application */
-            if (event.key.keysym.sym == SDLK_q &&
-                    (event.key.keysym.mod == KMOD_RGUI ||
-                     event.key.keysym.mod == KMOD_LGUI)
+            if (SDL_KEYSYM_SYM(event.key) == SDLK_q &&
+                    (SDL_KEYSYM_MOD(event.key) == KMOD_RGUI ||
+                     SDL_KEYSYM_MOD(event.key) == KMOD_LGUI)
                ) {
                 KillSwitch(true);
                 break;
@@ -6616,12 +6680,12 @@ void GFX_Events() {
         case SDL_KEYDOWN:
         case SDL_KEYUP:
             // ignore event alt+tab
-            if (event.key.keysym.sym==SDLK_LALT) sdl.laltstate = event.key.type;
-            if (event.key.keysym.sym==SDLK_RALT) sdl.raltstate = event.key.type;
-            if (event.key.keysym.sym==SDLK_LCTRL) sdl.lctrlstate = event.key.type;
-            if (event.key.keysym.sym==SDLK_RCTRL) sdl.rctrlstate = event.key.type;
-            if (event.key.keysym.sym==SDLK_LSHIFT) sdl.lshiftstate = event.key.type;
-            if (event.key.keysym.sym==SDLK_RSHIFT) sdl.rshiftstate = event.key.type;
+            if (SDL_KEYSYM_SYM(event.key)==SDLK_LALT) sdl.laltstate = event.key.type;
+            if (SDL_KEYSYM_SYM(event.key)==SDLK_RALT) sdl.raltstate = event.key.type;
+            if (SDL_KEYSYM_SYM(event.key)==SDLK_LCTRL) sdl.lctrlstate = event.key.type;
+            if (SDL_KEYSYM_SYM(event.key)==SDLK_RCTRL) sdl.rctrlstate = event.key.type;
+            if (SDL_KEYSYM_SYM(event.key)==SDLK_LSHIFT) sdl.lshiftstate = event.key.type;
+            if (SDL_KEYSYM_SYM(event.key)==SDLK_RSHIFT) sdl.rshiftstate = event.key.type;
 #if defined(LINUX) && C_X11
 			if (event.type == SDL_KEYDOWN) {
 				if((IS_PC98_ARCH || isDBCSCP()) && event.key.keysym.unicode != 0) {
@@ -6646,25 +6710,25 @@ void GFX_Events() {
 #endif
 #if defined(WIN32)
             if (event.type == SDL_KEYDOWN && isModifierApplied())
-                ClipKeySelect(event.key.keysym.sym);
-            if ((event.key.keysym.sym==SDLK_TAB) &&
+                ClipKeySelect(SDL_KEYSYM_SYM(event.key));
+            if ((SDL_KEYSYM_SYM(event.key)==SDLK_TAB) &&
                 ((sdl.laltstate==SDL_KEYDOWN) || (sdl.raltstate==SDL_KEYDOWN))) { MAPPER_LosingFocus(); break; }
             // This can happen as well.
-            if ((event.key.keysym.sym == SDLK_TAB) && (event.key.keysym.mod & KMOD_ALT)) break;
+            if ((SDL_KEYSYM_SYM(event.key) == SDLK_TAB) && (SDL_KEYSYM_MOD(event.key) & KMOD_ALT)) break;
             // ignore tab events that arrive just after regaining focus. (likely the result of alt-tab)
-            if ((event.key.keysym.sym == SDLK_TAB) && (GetTicks() - sdl.focus_ticks < 2)) break;
+            if ((SDL_KEYSYM_SYM(event.key) == SDLK_TAB) && (GetTicks() - sdl.focus_ticks < 2)) break;
             if (GetACP() == 932 && GetKeyboardType(0) != 7) {
                 // If the Windows code page is 932 and you are using a non-Japanese keyboard
-                if(event.key.keysym.scancode == 0x0d) event.key.keysym.sym = SDLK_EQUALS;
-                else if(event.key.keysym.scancode == 0x2b) event.key.keysym.sym = SDLK_BACKSLASH;
-                else if(event.key.keysym.scancode == 0x27) event.key.keysym.sym = SDLK_SEMICOLON;
-                else if(event.key.keysym.scancode == 0x28) event.key.keysym.sym = SDLK_QUOTE;
+                if(SDL_KEYSYM_SCANCODE(event.key) == 0x0d) SDL_KEYSYM_SYM(event.key) = SDLK_EQUALS;
+                else if(SDL_KEYSYM_SCANCODE(event.key) == 0x2b) SDL_KEYSYM_SYM(event.key) = SDLK_BACKSLASH;
+                else if(SDL_KEYSYM_SCANCODE(event.key) == 0x27) SDL_KEYSYM_SYM(event.key) = SDLK_SEMICOLON;
+                else if(SDL_KEYSYM_SCANCODE(event.key) == 0x28) SDL_KEYSYM_SYM(event.key) = SDLK_QUOTE;
             }
 #if !defined(HX_DOS) && defined(SDL_DOSBOX_X_SPECIAL)
 			int onoff;
 			if(SDL_GetIMValues(SDL_IM_ONOFF, &onoff, NULL) == NULL) {
 				if(onoff != 0 && event.type == SDL_KEYDOWN) {
-					if(event.key.keysym.sym == 0x0d) {
+					if(SDL_KEYSYM_SYM(event.key) == 0x0d) {
 						if(sdl.ime_ticks != 0) {
 							if(GetTicks() - sdl.ime_ticks < 10) {
 								sdl.ime_ticks = 0;
@@ -6675,7 +6739,7 @@ void GFX_Events() {
 				}
 			}
 			sdl.ime_ticks = 0;
-			if(event.key.keysym.scancode == 0 && event.key.keysym.sym == 0) {
+			if(SDL_KEYSYM_SCANCODE(event.key) == 0 && SDL_KEYSYM_SYM(event.key) == 0) {
 				int len;
 				char chars[10];
 				if((len = SDL_FlushIMString(NULL))) {
@@ -6711,7 +6775,7 @@ void GFX_Events() {
 			int onoff;
 			if(SDL_GetIMValues(SDL_IM_ONOFF, &onoff, NULL) == NULL) {
 				if(onoff != 0 && event.type == SDL_KEYDOWN) {
-					if(event.key.keysym.sym == 0x0d) {
+					if(SDL_KEYSYM_SYM(event.key) == 0x0d) {
 						if(sdl.ime_ticks != 0) {
 							if(GetTicks() - sdl.ime_ticks < 10) {
 								sdl.ime_ticks = 0;
@@ -6723,7 +6787,7 @@ void GFX_Events() {
 			}
 			ime_key = false;
 			sdl.ime_ticks = 0;
-			if(event.key.keysym.scancode == 0 && event.key.keysym.sym == 0) {
+			if(SDL_KEYSYM_SCANCODE(event.key) == 0 && SDL_KEYSYM_SYM(event.key) == 0) {
 				int len;
 				if(len = SDL_FlushIMString(NULL)) {
 					int flag = 0;
@@ -6737,24 +6801,24 @@ void GFX_Events() {
 								BIOS_AddKeyToBuffer(0xf000 | buff[no]);
 							} else {
 								if(buff[no] == 0x1c) {
-									event.key.keysym.scancode = 0x7b;
-									event.key.keysym.sym = SDLK_LEFT;
+									SDL_KEYSYM_SCANCODE(event.key) = 0x7b;
+									SDL_KEYSYM_SYM(event.key) = SDLK_LEFT;
 									ime_key = true;
 								} else if(buff[no] == 0x1d) {
-									event.key.keysym.scancode = 0x7c;
-									event.key.keysym.sym = SDLK_RIGHT;
+									SDL_KEYSYM_SCANCODE(event.key) = 0x7c;
+									SDL_KEYSYM_SYM(event.key) = SDLK_RIGHT;
 									ime_key = true;
 								} else if(buff[no] == 0x1e) {
-									event.key.keysym.scancode = 0x7e;
-									event.key.keysym.sym = SDLK_UP;
+									SDL_KEYSYM_SCANCODE(event.key) = 0x7e;
+									SDL_KEYSYM_SYM(event.key) = SDLK_UP;
 									ime_key = true;
 								} else if(buff[no] == 0x1f) {
-									event.key.keysym.scancode = 0x7d;
-									event.key.keysym.sym = SDLK_DOWN;
+									SDL_KEYSYM_SCANCODE(event.key) = 0x7d;
+									SDL_KEYSYM_SYM(event.key) = SDLK_DOWN;
 									ime_key = true;
 								} else if(buff[no] == 0x08) {
-									event.key.keysym.scancode = 0x33;
-									event.key.keysym.sym = SDLK_BACKSPACE;
+									SDL_KEYSYM_SCANCODE(event.key) = 0x33;
+									SDL_KEYSYM_SYM(event.key) = SDLK_BACKSPACE;
 									ime_key = true;
 								} else {
 									BIOS_AddKeyToBuffer(buff[no]);
@@ -6770,9 +6834,9 @@ void GFX_Events() {
 				}
 			}
             if (event.type == SDL_KEYDOWN && isModifierApplied())
-                ClipKeySelect(event.key.keysym.sym);
+                ClipKeySelect(SDL_KEYSYM_SYM(event.key));
             /* On macs CMD-Q is the default key to close an application */
-            if (event.key.keysym.sym == SDLK_q && (event.key.keysym.mod == KMOD_RMETA || event.key.keysym.mod == KMOD_LMETA) ) {
+            if (SDL_KEYSYM_SYM(event.key) == SDLK_q && (SDL_KEYSYM_MOD(event.key) == KMOD_RMETA || SDL_KEYSYM_MOD(event.key) == KMOD_LMETA) ) {
                 KillSwitch(true);
                 break;
             }
@@ -6780,12 +6844,12 @@ void GFX_Events() {
         default:
 #if defined(WIN32) && !defined(HX_DOS) && defined(SDL_DOSBOX_X_SPECIAL)
             if(dos.im_enable_flag) {
-                if(event.key.keysym.scancode == 0x94) {
+                if(SDL_KEYSYM_SCANCODE(event.key) == 0x94) {
                     break;
-                } else if(event.key.keysym.scancode == 0x29) {
+                } else if(SDL_KEYSYM_SCANCODE(event.key) == 0x29) {
                     MAPPER_CheckKeyboardLayout();
                     if (isJPkeyboard) break;
-                } else if(event.key.keysym.scancode == 0x70) {
+                } else if(SDL_KEYSYM_SCANCODE(event.key) == 0x70) {
                     event.type = SDL_KEYDOWN;
                 }
             }
@@ -7087,7 +7151,7 @@ static void show_warning(char const * const message) {
     bool textonly = true;
 #ifdef WIN32
     textonly = false;
-    if ( !sdl.inited && SDL_Init(SDL_INIT_VIDEO|SDL_INIT_NOPARACHUTE) < 0 ) textonly = true;
+    if ( !sdl.inited && SDL_FAILED(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_NOPARACHUTE)) ) textonly = true;
     sdl.inited = true;
 #endif
     LOG_MSG( "Warning: %s", message);
@@ -8078,7 +8142,9 @@ bool VM_PowerOn() {
 #if defined(LINUX) && C_X11
 # include <X11/Xlib.h>
 # include <X11/Xatom.h>
+#if !defined(C_SDL3)
 # include "SDL_syswm.h"
+#endif
 #endif
 
 #if !defined(C_EMSCRIPTEN)
@@ -8129,7 +8195,7 @@ void GetMaxWidthHeight(unsigned int *pmaxWidth, unsigned int *pmaxHeight) {
 
 #if defined(C_SDL2)
     SDL_DisplayMode dm;
-    if (SDL_GetDesktopDisplayMode(sdl.displayNumber?sdl.displayNumber-1:0,&dm) == 0) {
+    if (GFX_GetDesktopDisplayMode(sdl.displayNumber?sdl.displayNumber-1:0,&dm) == 0) {
         maxWidth = dm.w;
         maxHeight = dm.h;
     }
@@ -8840,7 +8906,7 @@ int main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
                the Cocoa NS objects first, or else strange things happen, like
                DOSBox-X as an NSWindow with no apparent icon in the task manager,
                inability to change or maintain the menu at the top, etc. */
-            if (SDL_InitSubSystem(SDL_INIT_VIDEO) < 0)
+            if (SDL_FAILED(SDL_InitSubSystem(SDL_INIT_VIDEO)))
                 E_Exit("Can't init SDL %s",SDL_GetError());
 #endif
 
@@ -9604,19 +9670,27 @@ int main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
 	LOG_MSG("Prevent capture: %u",preventcap);
 
         /* -- SDL init */
-        if (SDL_Init(SDL_INIT_AUDIO|SDL_INIT_VIDEO|SDL_INIT_TIMER|SDL_INIT_NOPARACHUTE) >= 0)
+        if (!SDL_FAILED(SDL_Init(SDL_INIT_AUDIO|SDL_INIT_VIDEO|SDL_INIT_TIMER|SDL_INIT_NOPARACHUTE)))
             sdl.inited = true;
         else
             E_Exit("Can't init SDL %s",SDL_GetError());
 #if defined(C_SDL2)
+#if defined(C_SDL3)
+        const int sdl_version = SDL_GetVersion();
+#else
         SDL_version sdl_version;
         SDL_GetVersion(&sdl_version);
+#endif
         const char* vdrv = SDL_GetCurrentVideoDriver();
         const char* adrv = SDL_GetCurrentAudioDriver();
         videodriver = vdrv ? vdrv : "(unknown)";
         std::string audiodriver = adrv ? adrv : "(unknown)";
         LOG_MSG("SDL: version %d.%d.%d, Video %s, Audio %s",
+#if defined(C_SDL3)
+            SDL_VERSIONNUM_MAJOR(sdl_version), SDL_VERSIONNUM_MINOR(sdl_version), SDL_VERSIONNUM_MICRO(sdl_version),
+#else
             sdl_version.major, sdl_version.minor, sdl_version.patch,
+#endif
             videodriver.c_str(), audiodriver.c_str());
 #if defined(LINUX)
         if(videodriver == "wayland") {
@@ -9654,7 +9728,7 @@ int main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
         /* -- -- Initialise Joystick and CD-ROM separately. This way we can warn when it fails instead of exiting the application */
         LOG(LOG_MISC,LOG_DEBUG)("Initializing SDL joystick subsystem...");
         glide.fullscreen = &sdl.desktop.fullscreen;
-        if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) >= 0) {
+        if (!SDL_FAILED(SDL_InitSubSystem(SDL_INIT_JOYSTICK))) {
             sdl.num_joysticks = (Bitu)SDL_NumJoysticks();
             LOG(LOG_MISC,LOG_DEBUG)("SDL reports %u joysticks",(unsigned int)sdl.num_joysticks);
         }
@@ -9695,7 +9769,7 @@ int main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
 
         if (getenv("SDL_VIDEODRIVER")==NULL) {
             putenv("SDL_VIDEODRIVER=windib");
-            if (SDL_InitSubSystem(SDL_INIT_VIDEO)<0) E_Exit("Can't init SDL Video %s",SDL_GetError());
+            if (SDL_FAILED(SDL_InitSubSystem(SDL_INIT_VIDEO))) E_Exit("Can't init SDL Video %s",SDL_GetError());
             sdl.using_windib=true;
         } else {
             char* sdl_videodrv = getenv("SDL_VIDEODRIVER");
@@ -10717,7 +10791,7 @@ fresh_boot:
 #else
         SDL_WM_GrabInput(SDL_GRAB_OFF);
 #endif
-        SDL_ShowCursor(SDL_ENABLE);
+        GFX_ShowCursor(SDL_ENABLE);
 
         /* Exit functions */
         if (machine != MCH_AMSTRAD) // FIXME

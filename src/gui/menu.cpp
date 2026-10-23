@@ -25,7 +25,9 @@
 #include "menu.h"
 #include "menudef.h"
 #include "SDL.h"
+#if !defined(C_SDL3)
 #include "SDL_syswm.h"
+#endif
 #include "bios_disk.h"
 #include "ide.h" // for ide support
 #include "mapper.h"
@@ -2237,6 +2239,7 @@ void DOSBox_CheckOS(int &id, int &major, int &minor) {
 }
 #endif
 
+#if !defined(C_SDL3)
 void MSG_WM_COMMAND_handle(SDL_SysWMmsg &Message) {
 #if defined(WIN32) && !defined(HX_DOS)
     bool MAPPER_IsRunning(void);
@@ -2292,6 +2295,7 @@ void MSG_WM_COMMAND_handle(SDL_SysWMmsg &Message) {
     (void)Message;//UNUSED
 #endif
 }
+#endif
 
 void DOSBox_SetSysMenu(void) {
 #if defined(WIN32) && !defined(HX_DOS)
@@ -3086,13 +3090,13 @@ void MenuShadeRect(int x,int y,int w,int h) {
         if (w <= 0 || h <= 0)
             return;
 
-        if (sdl.surface->format->BitsPerPixel == 32) {
+        if (SDL_SURFACE_BITSPERPIXEL(sdl.surface) == 32) {
             unsigned char *scan;
             uint32_t mask;
 
-            mask = ((sdl.surface->format->Rmask >> 2) & sdl.surface->format->Rmask) |
-                ((sdl.surface->format->Gmask >> 2) & sdl.surface->format->Gmask) |
-                ((sdl.surface->format->Bmask >> 2) & sdl.surface->format->Bmask);
+            mask = ((SDL_SURFACE_FORMAT(sdl.surface)->Rmask >> 2) & SDL_SURFACE_FORMAT(sdl.surface)->Rmask) |
+                ((SDL_SURFACE_FORMAT(sdl.surface)->Gmask >> 2) & SDL_SURFACE_FORMAT(sdl.surface)->Gmask) |
+                ((SDL_SURFACE_FORMAT(sdl.surface)->Bmask >> 2) & SDL_SURFACE_FORMAT(sdl.surface)->Bmask);
 
             assert(sdl.surface->pixels != NULL);
 
@@ -3105,13 +3109,13 @@ void MenuShadeRect(int x,int y,int w,int h) {
                 for (unsigned int c=0;c < (unsigned int)w;c++) row[c] = (row[c] >> 2) & mask;
             }
         }
-        else if (sdl.surface->format->BitsPerPixel == 16) {
+        else if (SDL_SURFACE_BITSPERPIXEL(sdl.surface) == 16) {
             unsigned char *scan;
             uint16_t mask;
 
-            mask = ((sdl.surface->format->Rmask >> 2) & sdl.surface->format->Rmask) |
-                ((sdl.surface->format->Gmask >> 2) & sdl.surface->format->Gmask) |
-                ((sdl.surface->format->Bmask >> 2) & sdl.surface->format->Bmask);
+            mask = ((SDL_SURFACE_FORMAT(sdl.surface)->Rmask >> 2) & SDL_SURFACE_FORMAT(sdl.surface)->Rmask) |
+                ((SDL_SURFACE_FORMAT(sdl.surface)->Gmask >> 2) & SDL_SURFACE_FORMAT(sdl.surface)->Gmask) |
+                ((SDL_SURFACE_FORMAT(sdl.surface)->Bmask >> 2) & SDL_SURFACE_FORMAT(sdl.surface)->Bmask);
 
             assert(sdl.surface->pixels != NULL);
 
@@ -3175,7 +3179,7 @@ void MenuDrawRect(int x,int y,int w,int h,Bitu color) {
         if (w <= 0 || h <= 0)
             return;
 
-        if (sdl.surface->format->BitsPerPixel == 32) {
+        if (SDL_SURFACE_BITSPERPIXEL(sdl.surface) == 32) {
             unsigned char *scan;
 
             assert(sdl.surface->pixels != NULL);
@@ -3189,7 +3193,7 @@ void MenuDrawRect(int x,int y,int w,int h,Bitu color) {
                 for (unsigned int c=0;c < (unsigned int)w;c++) row[c] = (uint32_t)color;
             }
         }
-        else if (sdl.surface->format->BitsPerPixel == 16) {
+        else if (SDL_SURFACE_BITSPERPIXEL(sdl.surface) == 16) {
             unsigned char *scan;
 
             assert(sdl.surface->pixels != NULL);
@@ -3299,19 +3303,19 @@ void MenuDrawTextChar(int &x,int y,unsigned char c,Bitu color,bool check) {
 
             scan  = (unsigned char*)sdl.surface->pixels;
             scan += (unsigned int)y * (unsigned int)sdl.surface->pitch;
-            scan += (unsigned int)x * (((unsigned int)sdl.surface->format->BitsPerPixel+7u)/8u);
+            scan += (unsigned int)x * (((unsigned int)SDL_SURFACE_BITSPERPIXEL(sdl.surface)+7u)/8u);
 
             for (unsigned int row=0;row < fontHeight;row++) {
                 unsigned char rb = bmp[prevc==1?(row*2+i):row];
 
-                if (sdl.surface->format->BitsPerPixel == 32) {
+                if (SDL_SURFACE_BITSPERPIXEL(sdl.surface) == 32) {
                     uint32_t *dp = (uint32_t*)scan;
                     for (unsigned int colm=0x80;colm != 0;colm >>= 1) {
                         if (rb & colm) *dp = (uint32_t)color;
                         dp++;
                     }
                 }
-                else if (sdl.surface->format->BitsPerPixel == 16) {
+                else if (SDL_SURFACE_BITSPERPIXEL(sdl.surface) == 16) {
                     uint16_t *dp = (uint16_t*)scan;
                     for (unsigned int colm=0x80;colm != 0;colm >>= 1) {
                         if (rb & colm) *dp = (uint16_t)color;
@@ -3417,12 +3421,12 @@ void MenuDrawTextChar2x(int &x,int y,unsigned char c,Bitu color,bool check) {
 
             scan  = (unsigned char*)sdl.surface->pixels;
             scan += y * sdl.surface->pitch;
-            scan += x * ((sdl.surface->format->BitsPerPixel+7)/8);
+            scan += x * ((SDL_SURFACE_BITSPERPIXEL(sdl.surface)+7)/8);
 
             for (unsigned int row=0;row < (fontHeight*2);row++) {
                 unsigned char rb = bmp[prevc==1?((row>>1U)*2+i):(row>>1U)];
 
-                if (sdl.surface->format->BitsPerPixel == 32) {
+                if (SDL_SURFACE_BITSPERPIXEL(sdl.surface) == 32) {
                     uint32_t *dp = (uint32_t*)scan;
                     for (unsigned int colm=0x80;colm != 0;colm >>= 1) {
                         if (rb & colm) {
@@ -3434,7 +3438,7 @@ void MenuDrawTextChar2x(int &x,int y,unsigned char c,Bitu color,bool check) {
                         }
                     }
                 }
-                else if (sdl.surface->format->BitsPerPixel == 16) {
+                else if (SDL_SURFACE_BITSPERPIXEL(sdl.surface) == 16) {
                     uint16_t *dp = (uint16_t*)scan;
                     for (unsigned int colm=0x80;colm != 0;colm >>= 1) {
                         if (rb & colm) {

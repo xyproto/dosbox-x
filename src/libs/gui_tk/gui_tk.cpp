@@ -36,6 +36,7 @@
 #include "dos_inc.h"
 
 #include <SDL.h>
+#include "sdl3_compat.h"
 #include "logging.h"
 #include "gui_tk.h"
 
@@ -2126,6 +2127,16 @@ static const Key SDL_to_GUI(const SDL_keysym &key)
 #endif
 }
 
+#if defined(C_SDL3)
+typedef const SDL_PixelFormatDetails SDL_DrawableFormat;
+#define SDL_DrawableFormatOf(s) SDL_GetPixelFormatDetails((s)->format)
+#define SDL_DrawableBytesPerPixel(f) ((f)->bytes_per_pixel)
+#else
+typedef SDL_PixelFormat SDL_DrawableFormat;
+#define SDL_DrawableFormatOf(s) ((s)->format)
+#define SDL_DrawableBytesPerPixel(f) ((f)->BytesPerPixel)
+#endif
+
 /** \brief Internal class that handles different screen bit depths and layouts the SDL way */
 class SDL_Drawable : public Drawable {
 protected:
@@ -2143,10 +2154,15 @@ public:
 	}
 
     static bool get_dest_pix
-    (   char* sp, SDL_PixelFormat *sf, SDL_PixelFormat *df, Uint32* pix )
+    (   char* sp, SDL_DrawableFormat *sf, SDL_DrawableFormat *df, Uint32* pix )
     {   Uint8 r, g, b, a;
+#if defined(C_SDL3)
+               SDL_GetRGBA( *(Uint32*)sp, sf, NULL, &r, &g, &b, &a );
+        *pix = SDL_MapRGBA( df, NULL, r, g, b, a );
+#else
                SDL_GetRGBA( *(Uint32*)sp, sf, &r, &g, &b, &a );
         *pix = SDL_MapRGBA( df, r, g, b, a );
+#endif
         return a>0;
     }
 
@@ -2154,7 +2170,7 @@ public:
         char            *dp, *sp, *sr0, *dr, *dr0;
         int              x, y, v, h;
         uint32_t         pix;
-        SDL_PixelFormat *fmt, *df;
+        SDL_DrawableFormat *fmt, *df;
         bool             is_alpha;
 
         // Direct blitting for pixel-to-pixel scale:
@@ -2163,8 +2179,8 @@ public:
             return;
         }
 
-        fmt  = surface->format;
-        df   = dest   ->format;
+        fmt  = SDL_DrawableFormatOf(surface);
+        df   = SDL_DrawableFormatOf(dest);
         SDL_LockSurface( dest    );
         SDL_LockSurface( surface );
         dr0 = (char*)dest   ->pixels;
@@ -2177,16 +2193,16 @@ public:
             {   is_alpha = get_dest_pix( sp, fmt, df, &pix );
                 for( h = 0; h < scale; h += 1 )
                 {   if( is_alpha )
-                    {   memcpy( dp, &pix, df->BytesPerPixel );  }
-                    dp += df->BytesPerPixel;
+                    {   memcpy( dp, &pix, SDL_DrawableBytesPerPixel(df) );  }
+                    dp += SDL_DrawableBytesPerPixel(df);
                 }
-                sp += fmt->BytesPerPixel;
+                sp += SDL_DrawableBytesPerPixel(fmt);
             }
             sr0 = sr0 + surface->pitch;
             
             dr = dr0 + dest->pitch;
             for( v = 0; v < scale - 1; v += 1 )
-            {   memcpy( dr, dr0, scale * surface->w * dest->format->BytesPerPixel );
+            {   memcpy( dr, dr0, scale * surface->w * SDL_DrawableBytesPerPixel(df) );
                 dr = dr + dest->pitch;
             }
             dr0 = dr;
@@ -2266,14 +2282,14 @@ bool ScreenSDL::event(SDL_Event &event) {
     }
 #endif
 	case SDL_KEYUP: {
-		const Key &key = SDL_to_GUI(event.key.keysym);
+		const Key &key = SDL_to_GUI(SDL_KEYSYM(event.key));
 		if (key.special == GUI::Key::None && key.character == 0) break;
 		if (key.special == GUI::Key::CapsLock || key.special == GUI::Key::NumLock) keyDown(key);
 		return keyUp(key);
 	}
 	case SDL_KEYDOWN: {
-		const Key &key = SDL_to_GUI(event.key.keysym);
-        //LOG_MSG("scancode=%x, sim=%x", event.key.keysym.scancode, event.key.keysym.sym);
+		const Key &key = SDL_to_GUI(SDL_KEYSYM(event.key));
+        //LOG_MSG("scancode=%x, sim=%x", SDL_KEYSYM_SCANCODE(event.key), SDL_KEYSYM_SYM(event.key));
 		if (key.special == GUI::Key::None && key.character == 0) break;
 		rc = keyDown(key);
 		if (key.special == GUI::Key::CapsLock || key.special == GUI::Key::NumLock) keyUp(key);
@@ -2338,7 +2354,11 @@ bool ScreenSDL::event(SDL_Event &event) {
     case SDL_MOUSEWHEEL:
     {
         const auto wheel = event.wheel;
+#if defined(C_SDL3)
+        return mouseWheel((int)wheel.mouse_x / scale, (int)wheel.mouse_y / scale, wheel.integer_y);
+#else
         return mouseWheel(wheel.mouseX / scale, wheel.mouseY / scale, wheel.y);
+#endif
     }
 #endif
 #endif

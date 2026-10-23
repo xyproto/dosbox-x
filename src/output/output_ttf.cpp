@@ -158,11 +158,11 @@ Bitu OUTPUT_TTF_SetSize() {
 #if defined(C_SDL2)
     int bx = 0, by = 0;
     if (sdl.displayNumber>0) {
-        int displays = SDL_GetNumVideoDisplays();
+        int displays = GFX_GetNumDisplays();
         SDL_Rect bound;
         for( int i = 1; i <= displays; i++ ) {
             bound = SDL_Rect();
-            SDL_GetDisplayBounds(i-1, &bound);
+            GFX_GetDisplayBounds(i-1, &bound);
             if (i == sdl.displayNumber) {
                 bx = bound.x;
                 by = bound.y;
@@ -170,7 +170,7 @@ Bitu OUTPUT_TTF_SetSize() {
             }
         }
         SDL_DisplayMode dm;
-        if (SDL_GetDesktopDisplayMode(sdl.displayNumber?sdl.displayNumber-1:0,&dm) == 0) {
+        if (GFX_GetDesktopDisplayMode(sdl.displayNumber?sdl.displayNumber-1:0,&dm) == 0) {
             bx += (dm.w - sdl.draw.width - sdl.clip.x)/2;
             by += (dm.h - sdl.draw.height - sdl.clip.y)/2;
         }
@@ -226,7 +226,7 @@ Bitu OUTPUT_TTF_SetSize() {
     }
 	if (!sdl.surface)
 		E_Exit("SDL: Failed to create surface");
-	SDL_ShowCursor(!ttf.fullScrn);
+	GFX_ShowCursor(!ttf.fullScrn);
 	sdl.active = true;
 
 #if DOSBOXMENU_TYPE == DOSBOXMENU_SDLDRAW

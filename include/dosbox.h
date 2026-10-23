@@ -38,6 +38,16 @@
 # define C_SDL2 1
 #endif
 
+#if defined(C_SDL3)
+# define SDL_KEYSYM_SYM(k) ((k).key)
+# define SDL_KEYSYM_SCANCODE(k) ((k).scancode)
+# define SDL_KEYSYM_MOD(k) ((k).mod)
+#else
+# define SDL_KEYSYM_SYM(k) ((k).keysym.sym)
+# define SDL_KEYSYM_SCANCODE(k) ((k).keysym.scancode)
+# define SDL_KEYSYM_MOD(k) ((k).keysym.mod)
+#endif
+
 /* allow for OS-free builds where the MS-DOS emulation is disabled and
  * you have to provide your own boot disks to run MS-DOS or whatever you like. */
 #ifdef C_OSFREE

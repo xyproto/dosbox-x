@@ -1103,13 +1103,23 @@ void SetIME() {
         LOG_MSG("Note: The linked SDL 2.x library is not compiled with enhanced IME functions.");
 #endif
         dos.im_enable_flag = true;
+#if defined(C_SDL3)
+        SDL_Window* GFX_GetSDLWindow(void);
+        SDL_StartTextInput(GFX_GetSDLWindow());
+#else
         SDL_StartTextInput();
+#endif
 #if defined(LINUX)
         SDL_SetHint(SDL_HINT_IME_INTERNAL_EDITING, "1");
 #endif
     } else if (!control->opt_silent) {
         dos.im_enable_flag = false;
+#if defined(C_SDL3)
+        SDL_Window* GFX_GetSDLWindow(void);
+        SDL_StopTextInput(GFX_GetSDLWindow());
+#else
         SDL_StopTextInput();
+#endif
     }
 #endif
 }
@@ -3733,7 +3743,7 @@ void DOSBOX_SetupConfigSections(void) {
          "Default is false.");
 
 #if C_FLUIDSYNTH || defined(WIN32) && !defined(HX_DOS)
-	const char *fluiddrivers[] = {"pulseaudio", "alsa", "oss", "coreaudio", "dsound", "portaudio", "sndman", "jack", "file", "default", nullptr };
+	const char *fluiddrivers[] = {"pipewire", "pulseaudio", "alsa", "oss", "coreaudio", "dsound", "portaudio", "sndman", "jack", "file", "default", nullptr };
 	Pstring = secprop->Add_string("fluid.driver",Property::Changeable::WhenIdle,"default");
 	Pstring->Set_values(fluiddrivers);
 	Pstring->Set_help("Driver to use with Fluidsynth, not needed under Windows. Available drivers depend on what Fluidsynth was compiled with.");

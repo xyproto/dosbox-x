@@ -19,7 +19,9 @@
     Sam Lantinga
     slouken@libsdl.org
 */
+#if !defined(C_SDL3)
 #include "SDL_config.h"
+#endif
 
 #include "CDPlayer.h"
 #include "AudioFilePlayer.h"

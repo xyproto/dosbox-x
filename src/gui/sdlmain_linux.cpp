@@ -6,7 +6,9 @@
 #include "keymap.h"
 #include "SDL.h"
 #include "SDL_version.h"
+#if !defined(C_SDL3)
 #include "SDL_syswm.h"
+#endif
 #include "sdlmain.h"
 
 #if C_X11
@@ -81,6 +83,34 @@ bool X11_XRR_check(Display *display) {
 extern "C" void SDL1_hax_X11_jpfix(int ro_scan,int yen_scan);
 #endif
 
+#if defined(C_SDL3)
+#define SDL_SYSWM_X11 1
+
+typedef struct SDL_SysWMinfo {
+    int subsystem;
+    struct {
+        struct {
+# if C_X11
+            Display *display;
+            Window window;
+# else
+            void *display;
+            unsigned long window;
+# endif
+        } x11;
+    } info;
+} SDL_SysWMinfo;
+
+static int SDL_GetWindowWMInfo(SDL_Window *window, SDL_SysWMinfo *info) {
+    SDL_PropertiesID props = SDL_GetWindowProperties(window);
+    if (props == 0) return -1;
+    info->info.x11.display = (decltype(info->info.x11.display))SDL_GetPointerProperty(props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, NULL);
+    info->info.x11.window = (decltype(info->info.x11.window))SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
+    info->subsystem = info->info.x11.display != NULL ? SDL_SYSWM_X11 : 0;
+    return 0;
+}
+#endif
+
 #if 1
 # define _NET_WM_STATE_REMOVE        0    // remove/unset property
 # define _NET_WM_STATE_ADD           1    // add/set property
@@ -90,9 +120,18 @@ extern "C" void SDL1_hax_X11_jpfix(int ro_scan,int yen_scan);
 void LinuxX11_OnTop(bool f) {
     (void)f;
 
+#if defined(C_SDL3)
+    SDL_Window* GFX_GetSDLWindow(void);
+
+    SDL_SetWindowAlwaysOnTop(GFX_GetSDLWindow(), f);
+    return;
+#endif
+
     SDL_SysWMinfo wminfo;
     memset(&wminfo,0,sizeof(wminfo));
+#if !defined(C_SDL3)
     SDL_VERSION(&wminfo.version);
+#endif
 
 #if defined(C_SDL2)
     SDL_Window* GFX_GetSDLWindow(void);
@@ -168,7 +207,9 @@ char *LinuxX11_KeySymName(Uint32 x) {
 
     SDL_SysWMinfo wminfo;
     memset(&wminfo,0,sizeof(wminfo));
+#if !defined(C_SDL3)
     SDL_VERSION(&wminfo.version);
+#endif
 
 #if defined(C_SDL2)
     SDL_Window* GFX_GetSDLWindow(void);
@@ -197,7 +238,9 @@ void Linux_JPXKBFix(void) {
 #if !defined(C_SDL2) && defined(SDL_DOSBOX_X_SPECIAL)
     SDL_SysWMinfo wminfo;
     memset(&wminfo,0,sizeof(wminfo));
+#if !defined(C_SDL3)
     SDL_VERSION(&wminfo.version);
+#endif
     if (SDL_GetWMInfo(&wminfo) >= 0) {
 # if C_X11
 #  if C_X11_XKB
@@ -244,7 +287,9 @@ unsigned int Linux_GetKeyboardLayout(void) {
 
     SDL_SysWMinfo wminfo;
     memset(&wminfo,0,sizeof(wminfo));
+#if !defined(C_SDL3)
     SDL_VERSION(&wminfo.version);
+#endif
 
 #if defined(C_SDL2)
     SDL_Window* GFX_GetSDLWindow(void);
@@ -346,7 +391,9 @@ unsigned int Linux_GetKeyboardLayout(void) {
 void UpdateWindowDimensions_Linux(void) {
     SDL_SysWMinfo wminfo;
     memset(&wminfo,0,sizeof(wminfo));
+#if !defined(C_SDL3)
     SDL_VERSION(&wminfo.version);
+#endif
 
 #if defined(C_SDL2)
     SDL_Window* GFX_GetSDLWindow(void);
@@ -581,7 +628,9 @@ void Linux_GetWindowDPI(ScreenSizeInfo &info) {
 
 	SDL_SysWMinfo wminfo;
 	memset(&wminfo,0,sizeof(wminfo));
+#if !defined(C_SDL3)
 	SDL_VERSION(&wminfo.version);
+#endif
 
 #if defined(C_SDL2)
     SDL_Window* GFX_GetSDLWindow(void);
@@ -677,10 +726,29 @@ void Linux_GetWindowDPI(ScreenSizeInfo &info) {
 }
 
 void Linux_GetDesktopResolution(int *width,int *height) {
+#if defined(C_SDL3)
+    SDL_Window* GFX_GetSDLWindow(void);
+    SDL_Window* window = GFX_GetSDLWindow();
+    SDL_DisplayID display = window != NULL ? SDL_GetDisplayForWindow(window) : 0;
+    if (display == 0) display = SDL_GetPrimaryDisplay();
+    const SDL_DisplayMode *mode = SDL_GetDesktopDisplayMode(display);
+
+    if (mode != NULL && mode->w > 0 && mode->h > 0) {
+        *width = mode->w;
+        *height = mode->h;
+    }
+    else {
+        *width = 1024; // guess
+        *height = 768;
+    }
+    return;
+#endif
 	/* We're most likely running on an X-windows desktop (through SDL). */
 	SDL_SysWMinfo wminfo;
 	memset(&wminfo,0,sizeof(wminfo));
+#if !defined(C_SDL3)
 	SDL_VERSION(&wminfo.version);
+#endif
 
 #if defined(C_SDL2)
     SDL_Window* GFX_GetSDLWindow(void);

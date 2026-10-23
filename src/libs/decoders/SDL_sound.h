@@ -68,6 +68,15 @@
 #include <SDL.h>
 #include <SDL_endian.h>
 
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+#undef SDL_RWread
+#undef SDL_RWseek
+#define SDL_RWread(ctx, ptr, size, n) (SDL_ReadIO((ctx), (ptr), (size_t)(size) * (n)) / (size))
+#define SDL_RWseek(ctx, offset, whence) SDL_SeekIO((ctx), (offset), (SDL_IOWhence)(whence))
+#define AUDIO_U16LSB 0x0010
+#define AUDIO_U16MSB 0x1010
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif

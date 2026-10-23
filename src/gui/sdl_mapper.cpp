@@ -54,7 +54,9 @@
 #include "menu.h"
 #include "../ints/int10.h"
 
+#if !defined(C_SDL3)
 #include "SDL_syswm.h"
+#endif
 #include "sdlmain.h"
 #include "shell.h"
 #include "jfont.h"
@@ -1583,7 +1585,7 @@ public:
     CBind * CreateEventBind(SDL_Event * event) override {
         if (event->type!=SDL_KEYDOWN) return nullptr;
 #if defined(C_SDL2)
-        SDL_Scancode key = event->key.keysym.scancode;
+        SDL_Scancode key = SDL_KEYSYM_SCANCODE(event->key);
 #if defined(WIN32)
         if(key == SDL_SCANCODE_NONUSBACKSLASH) { // Special consideration for JP Keyboard
             key = (isJPkeyboard ? SDL_SCANCODE_INTERNATIONAL1 : SDL_SCANCODE_NONUSBACKSLASH);
@@ -1597,7 +1599,7 @@ public:
     bool CheckEvent(SDL_Event * event) override {
         if (event->type!=SDL_KEYDOWN && event->type!=SDL_KEYUP) return false;
 #if defined(C_SDL2)
-        Bitu key = event->key.keysym.scancode;
+        Bitu key = SDL_KEYSYM_SCANCODE(event->key);
 #if defined(WIN32)
         if(key == SDL_SCANCODE_NONUSBACKSLASH) { // Special consideration for JP Keyboard
             key = (isJPkeyboard ? SDL_SCANCODE_INTERNATIONAL1 : SDL_SCANCODE_NONUSBACKSLASH);
@@ -1606,15 +1608,15 @@ public:
 #else
 		Bitu key;
 
-		//key = (event->key.keysym.sym ? GetKeyCode(event->key.keysym) : sdlkey_map[(Bitu)(event->key.keysym.scancode)]);
+		//key = (SDL_KEYSYM_SYM(event->key) ? GetKeyCode(event->key.keysym) : sdlkey_map[(Bitu)(SDL_KEYSYM_SCANCODE(event->key))]);
 		key = GetKeyCode(event->key.keysym);
 		//assert(key < keys);
         if(key >= keys) {
             key = SDLK_UNKNOWN; // a test to avoid assertion failure (key < keys)
-            // LOG_MSG("assertion failed: key: %x [keysym.sym:%x keysym.scancode: %x]", key, event->key.keysym.sym, event->key.keysym.scancode);
+            // LOG_MSG("assertion failed: key: %x [keysym.sym:%x keysym.scancode: %x]", key, SDL_KEYSYM_SYM(event->key), SDL_KEYSYM_SCANCODE(event->key));
         }
 #endif
-//      LOG_MSG("key type %i is %x [%x %x]",event->type,key,event->key.keysym.sym,event->key.keysym.scancode);
+//      LOG_MSG("key type %i is %x [%x %x]",event->type,key,SDL_KEYSYM_SYM(event->key),SDL_KEYSYM_SCANCODE(event->key));
 
 #if defined(WIN32)
         /* HACK: When setting up the Japanese keyboard layout, I'm seeing some bizarre keyboard handling
@@ -1625,9 +1627,9 @@ public:
                  followed by a "down" event. This is confusing to the mapper, so we work around it here. */
 
 #if defined(C_SDL2)
-        if (isJPkeyboard && key == 0x35 && event->key.keysym.sym == 0x60)
+        if (isJPkeyboard && key == 0x35 && SDL_KEYSYM_SYM(event->key) == 0x60)
 #else
-        //if (isJPkeyboard && event->key.keysym.scancode == 0x29 /*Hankaku*/ || (useScanCode() && key == 0x29 && event->key.keysym.sym == 0))
+        //if (isJPkeyboard && SDL_KEYSYM_SCANCODE(event->key) == 0x29 /*Hankaku*/ || (useScanCode() && key == 0x29 && SDL_KEYSYM_SYM(event->key) == 0))
         if (isJPkeyboard && (key == SDLK_BACKQUOTE || key == SDLK_WORLD_12))
 #endif
         {
@@ -1917,23 +1919,30 @@ public:
         }
         return bind;
     }
+    unsigned int EventStick(void) const {
+#if defined(C_SDL3)
+        return (unsigned int)SDL_GetJoystickID(sdl_joystick);
+#else
+        return (unsigned int)stick;
+#endif
+    }
     CBind * CreateEventBind(SDL_Event * event) override {
         if (event->type==SDL_JOYAXISMOTION) {
-            if ((unsigned int)event->jaxis.which!=(unsigned int)stick) return nullptr;
+            if ((unsigned int)event->jaxis.which!=EventStick()) return nullptr;
 #if defined (REDUCE_JOYSTICK_POLLING)
             if (event->jaxis.axis>=axes) return nullptr;
 #endif
             if (abs(event->jaxis.value)<25000) return nullptr;
             return CreateAxisBind(event->jaxis.axis,event->jaxis.value>0);
         } else if (event->type==SDL_JOYBUTTONDOWN) {
-            if ((unsigned int)event->jbutton.which!=(unsigned int)stick) return nullptr;
+            if ((unsigned int)event->jbutton.which!=EventStick()) return nullptr;
 #if defined (REDUCE_JOYSTICK_POLLING)
             return CreateButtonBind(event->jbutton.button%button_wrap);
 #else
             return CreateButtonBind(event->jbutton.button);
 #endif
         } else if (event->type==SDL_JOYHATMOTION) {
-            if ((unsigned int)event->jhat.which!=(unsigned int)stick) return nullptr;
+            if ((unsigned int)event->jhat.which!=EventStick()) return nullptr;
             if (event->jhat.value==0) return nullptr;
             if (event->jhat.value>(SDL_HAT_UP|SDL_HAT_RIGHT|SDL_HAT_DOWN|SDL_HAT_LEFT)) return nullptr;
             return CreateHatBind(event->jhat.hat,event->jhat.value);
@@ -3922,7 +3931,7 @@ static void DrawButtons(void) {
     SDL_BlitSurface(mapper.draw_surface, NULL, mapper.draw_surface_nonpaletted, NULL);
     SDL_BlitScaled(mapper.draw_surface_nonpaletted, NULL, mapper.surface, &mapper.draw_rect);
 //    SDL_BlitSurface(mapper.draw_surface, NULL, mapper.surface, NULL);
-    if (SDL_UpdateWindowSurface(mapper.window) != 0)
+    if (SDL_FAILED(SDL_UpdateWindowSurface(mapper.window)))
     {
         E_Exit("Couldn't update window surface for mapper: %s", SDL_GetError());
     }
@@ -4920,7 +4929,7 @@ void MAPPER_CheckEvent(SDL_Event * event) {
         if (event->type == SDL_KEYDOWN || event->type == SDL_KEYUP)
             LOG_MSG("MAPPER: SDL keyboard event (%s): scancode=0x%X sym=0x%X mod=0x%X",
                 event->type == SDL_KEYDOWN?"down":"up",
-                event->key.keysym.scancode,event->key.keysym.sym,event->key.keysym.mod);
+                SDL_KEYSYM_SCANCODE(event->key),SDL_KEYSYM_SYM(event->key),SDL_KEYSYM_MOD(event->key));
     }
 }
 
@@ -5061,7 +5070,7 @@ void BIND_MappingEvents(void) {
             {
                 static int event_count = 0;
 #if defined(C_SDL2)
-                SDL_Keysym &s = event.key.keysym;
+                const SDL_Keysym &s = SDL_KEYSYM(event.key);
 #else
                 SDL_keysym &s = event.key.keysym;
 #endif
@@ -5112,7 +5121,7 @@ void BIND_MappingEvents(void) {
                     s.mod,
                     s.unicode,
 					SDL_GetKeyName((SDLKey)GetKeyCode(s)));
-					//(s.sym ? SDL_GetKeyName((SDLKey)MapSDLCode((Bitu)s.sym)) : SDL_GetKeyName((SDLKey)MapSDLCode((Bitu)sdlkey_map[(s.scancode ? s.scancode : event.key.keysym.scancode)]))));
+					//(s.sym ? SDL_GetKeyName((SDLKey)MapSDLCode((Bitu)s.sym)) : SDL_GetKeyName((SDLKey)MapSDLCode((Bitu)sdlkey_map[(s.scancode ? s.scancode : SDL_KEYSYM_SCANCODE(event.key))]))));
 #endif
                 while (tmpl < (440/8)) tmp[tmpl++] = ' ';
                 assert(tmpl < sizeof(tmp));
@@ -5130,7 +5139,7 @@ void BIND_MappingEvents(void) {
 
                     nm[0] = 0;
 #if !defined(HX_DOS) /* I assume HX DOS doesn't bother with keyboard scancode names */
-					GetKeyNameText((s.scancode ? s.scancode : event.key.keysym.scancode) << 16, nm, sizeof(nm)-1);
+					GetKeyNameText((s.scancode ? s.scancode : SDL_KEYSYM_SCANCODE(event.key)) << 16, nm, sizeof(nm)-1);
 #endif
 
                     tmpl = sprintf(tmp, "Win32: VK=0x%x kn=%s",(unsigned int)s.win32_vk,nm);
@@ -5350,7 +5359,7 @@ void GetDisplaySize(int* w, int* h)
 {
 #if defined(C_SDL2)
     SDL_DisplayMode mode = { };
-    SDL_GetCurrentDisplayMode(0, &mode);
+    GFX_GetCurrentDisplayMode(0, &mode);
     *w = mode.w;
     *h = mode.h;
 #endif
@@ -5393,7 +5402,7 @@ int GetMapperScaleFactor()
 
     const auto rw = GetMapperRenderWidth();
     const auto rh = GetMapperRenderHeight();
-    const auto sf = SDL_GetCurrentDisplayMode(0, &mode) != 0 ? 1 : std::max(1, std::min(mode.w / rw, mode.h / rh));
+    const auto sf = GFX_GetCurrentDisplayMode(0, &mode) != 0 ? 1 : std::max(1, std::min(mode.w / rw, mode.h / rh));
 
     return sf;
 #else
@@ -5439,8 +5448,8 @@ void MAPPER_RunInternal() {
 #if defined(__WIN32__) && !defined(C_SDL2) && !defined(C_HX_DOS)
     if(menu.maxwindow) ShowWindow(GetHWND(), SW_RESTORE);
 #endif
-    int cursor = SDL_ShowCursor(SDL_QUERY);
-    SDL_ShowCursor(SDL_ENABLE);
+    int cursor = GFX_ShowCursor(SDL_QUERY);
+    GFX_ShowCursor(SDL_ENABLE);
     bool mousetoggle=false;
     if(mouselocked) {
         mousetoggle=true;
@@ -5546,7 +5555,7 @@ void MAPPER_RunInternal() {
     SDL_JoystickEventState(SDL_DISABLE);
 #endif
     if((mousetoggle && !mouselocked) || (!mousetoggle && mouselocked)) GFX_CaptureMouse();
-    SDL_ShowCursor(cursor);
+    GFX_ShowCursor(cursor);
     DOSBox_RefreshMenu();
     CenterWindow();
     if(!menu_gui) GFX_RestoreMode();
@@ -5811,7 +5820,9 @@ void ReloadMapper(Section_prop *section, bool init) {
 
 //Somehow including them at the top conflicts with something in setup.h
 #ifdef C_X11_XKB
+#if !defined(C_SDL3)
 #include "SDL_syswm.h"
+#endif
 #include <X11/XKBlib.h>
 #endif
 

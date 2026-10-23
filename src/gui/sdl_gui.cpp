@@ -71,7 +71,9 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#if !defined(C_SDL3)
 #include "SDL_syswm.h"
+#endif
 #include "sdlmain.h"
 #include "version_string.h"
 
@@ -387,7 +389,7 @@ static GUI::ScreenSDL *UI_Startup(GUI::ScreenSDL *screen) {
         screenshot = SDL_CreateRGBSurface(SDL_SWSURFACE, dw, dh, 32, GUI::Color::RedMask, GUI::Color::GreenMask, GUI::Color::BlueMask, 0);
         SDL_FillRect(screenshot, nullptr, 0);
 
-        unsigned int rs = screenshot->format->Rshift, gs = screenshot->format->Gshift, bs = screenshot->format->Bshift;
+        unsigned int rs = SDL_SURFACE_FORMAT(screenshot)->Rshift, gs = SDL_SURFACE_FORMAT(screenshot)->Gshift, bs = SDL_SURFACE_FORMAT(screenshot)->Bshift;
 
         // create screenshot for fade effect
         for (unsigned int y = 0; (int)y < sh_draw; y++) {
@@ -452,8 +454,8 @@ static GUI::ScreenSDL *UI_Startup(GUI::ScreenSDL *screen) {
         }
     }
 
-    cursor = SDL_ShowCursor(SDL_QUERY);
-    SDL_ShowCursor(SDL_ENABLE);
+    cursor = GFX_ShowCursor(SDL_QUERY);
+    GFX_ShowCursor(SDL_ENABLE);
 
     mousetoggle = mouselocked;
     if (mouselocked) GFX_CaptureMouse();
@@ -645,7 +647,7 @@ static void UI_Shutdown(GUI::ScreenSDL *screen) {
 
     // clean up
     if (mousetoggle) GFX_CaptureMouse();
-    SDL_ShowCursor(cursor);
+    GFX_ShowCursor(cursor);
     if (background != NULL) {
         SDL_FreeSurface(background);
         background = NULL;

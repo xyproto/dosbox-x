@@ -739,7 +739,9 @@ static bool DOS_MultiplexFunctions(void) {
                 result+=(uname!=NULL?std::string(uname):token)+std::string(1, 10);
             }
             if (result.size()&&result.back()==10) result.pop_back();
-#if defined(C_SDL2)
+#if defined(C_SDL3)
+            if (SDL_SetClipboardText(result.c_str())) reg_ax++;
+#elif defined(C_SDL2)
             if (SDL_SetClipboardText(result.c_str()) == 0) reg_ax++;
 #else
             if (SetClipboard(result)) reg_ax++;

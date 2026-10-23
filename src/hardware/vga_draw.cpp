@@ -4785,8 +4785,8 @@ void VGA_DrawDebugLine(uint8_t *line,unsigned int w) {
 				if (dw <= 16) return;
 				for (unsigned int c=0;c < 16;c++) {
 					const unsigned int idx = vga.dac.combine[c]; /* vga_dac.cpp considers color select */
-					const unsigned int color = SDL_MapRGB(
-							sdl.surface->format,
+					const unsigned int color = SDL_SURFACE_MAPRGB(
+							sdl.surface,
 							((vga.dac.rgb[idx].red << dacshift) & 0xFF),
 							((vga.dac.rgb[idx].green << dacshift) & 0xFF),
 							((vga.dac.rgb[idx].blue << dacshift) & 0xFF));
@@ -5552,8 +5552,8 @@ void VGA_sof_debug_video_info(void) {
 			VGA_debug_screen_func->rect(x-1,y+(4*4),x+(4*64),y+(4*4)+1,dkgray);
 			for (unsigned int c=0;c < 256;c++) {
 				const int bx = x+((c&63)*4),by = y+((c>>6)*4);
-				const unsigned int color = SDL_MapRGB(
-					sdl.surface->format,
+				const unsigned int color = SDL_SURFACE_MAPRGB(
+					sdl.surface,
 					((vga.dac.rgb[c].red << dacshift) & 0xFF),
 					((vga.dac.rgb[c].green << dacshift) & 0xFF),
 					((vga.dac.rgb[c].blue << dacshift) & 0xFF));
@@ -5636,8 +5636,8 @@ void VGA_sof_debug_video_info(void) {
 					VGA_debug_screen_func->rect(x-1,y+7,x+(8*16),y+8,dkgray);
 					for (unsigned int c=0;c < 16;c++) {
 						const unsigned int idx = vga.attr.palette[c]&0x3F;
-						const unsigned int color = SDL_MapRGB(
-								sdl.surface->format,
+						const unsigned int color = SDL_SURFACE_MAPRGB(
+								sdl.surface,
 								((vga.dac.rgb[idx].red << dacshift) & 0xFF),
 								((vga.dac.rgb[idx].green << dacshift) & 0xFF),
 								((vga.dac.rgb[idx].blue << dacshift) & 0xFF));
@@ -5661,8 +5661,8 @@ void VGA_sof_debug_video_info(void) {
 					VGA_debug_screen_func->rect(x-1,y+7,x+(8*16),y+8,dkgray);
 					for (unsigned int c=0;c < 16;c++) {
 						const unsigned int idx = vga.dac.combine[c]; /* vga_dac.cpp considers color select */
-						const unsigned int color = SDL_MapRGB(
-								sdl.surface->format,
+						const unsigned int color = SDL_SURFACE_MAPRGB(
+								sdl.surface,
 								((vga.dac.rgb[idx].red << dacshift) & 0xFF),
 								((vga.dac.rgb[idx].green << dacshift) & 0xFF),
 								((vga.dac.rgb[idx].blue << dacshift) & 0xFF));

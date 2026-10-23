@@ -2308,7 +2308,7 @@ bool intensity_menu_callback(DOSBoxMenu * const menu,DOSBoxMenu::item * const me
 int GetNumScreen() {
     int numscreen = 1;
 #if defined(C_SDL2)
-    numscreen = SDL_GetNumVideoDisplays();
+    numscreen = GFX_GetNumDisplays();
 #elif defined(WIN32) && !defined(HX_DOS) && !defined(_WIN32_WINDOWS)
     xyp xy={0};
     xy.x=-1;

@@ -525,7 +525,7 @@ AC_ARG_ENABLE([sdl3],
 )
 
 dnl LIBRARY TEST: SDL 3.x
-SDL3_VERSION=3.5.0
+SDL3_VERSION=3.4.0
 AM_PATH_SDL3($SDL3_VERSION)
 
 dnl LIBRARY TEST: SDL 2.x
@@ -542,6 +542,7 @@ if test x"$enable_sdl3" = xyes; then
     AC_MSG_NOTICE([--enable-sdl3 specified, trying SDL3])
     if test -n "$SDL3_LIBS"; then
         SDL_STRING="SDL3"
+        AC_DEFINE(C_SDL2,1)
         LIBS="$LIBS $SDL3_LIBS"
         CPPFLAGS="$CPPFLAGS $SDL3_CFLAGS"
         AC_MSG_NOTICE([Building with SDL3])

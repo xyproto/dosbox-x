@@ -39,7 +39,9 @@
 #include "../libs/tinyfiledialogs/tinyfiledialogs.h"
 #endif
 
-#ifdef C_SDL2
+#if defined(C_SDL3)
+extern SDL_AudioStream *SDL3_AudioStream;
+#elif defined(C_SDL2)
 extern SDL_AudioDeviceID SDL2_AudioDevice; /* valid IDs are 2 or higher, 1 for compat, 0 is never a valid ID */
 #endif
 
@@ -421,7 +423,9 @@ int zipOutOpenFile(zipFile zf,const char *zfname,zip_fileinfo &zi,const bool com
 
 void SaveState::save(size_t slot) { //throw (Error)
 	if (slot >= SLOT_COUNT*MAX_PAGE)  return;
-#ifdef C_SDL2
+#if defined(C_SDL3)
+        SDL_ResumeAudioStreamDevice(SDL3_AudioStream);
+#elif defined(C_SDL2)
         SDL_PauseAudioDevice(SDL2_AudioDevice, 0);
 #else
         SDL_PauseAudio(0);
@@ -600,7 +604,9 @@ void SaveState::load(size_t slot) const { //throw (Error)
 		notifyError("Unsupported memory size for loading states.", false);
 		return;
 	}
-#ifdef C_SDL2
+#if defined(C_SDL3)
+        SDL_ResumeAudioStreamDevice(SDL3_AudioStream);
+#elif defined(C_SDL2)
         SDL_PauseAudioDevice(SDL2_AudioDevice, 0);
 #else
         SDL_PauseAudio(0);
