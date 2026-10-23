@@ -1940,11 +1940,6 @@ SDL_Window* GFX_SetSDLWindowMode(uint16_t width, uint16_t height, SCREEN_TYPES s
 
     if (GFX_IsFullscreen()) {
 #if defined(C_SDL3)
-	if(isModeswicthSet) {
-		width = vga.draw.width;
-		height = vga.draw.height;
-	}
-
         SDL_DisplayMode displayMode;
         if (isModeswicthSet &&
             SDL_GetClosestFullscreenDisplayMode(SDL_GetDisplayForWindow(sdl.window), width, height, 0.0f, false, &displayMode))
@@ -1964,8 +1959,6 @@ SDL_Window* GFX_SetSDLWindowMode(uint16_t width, uint16_t height, SCREEN_TYPES s
 	 */
 	if(GFX_IsModeswitch()) {
 		flags = SDL_WINDOW_FULLSCREEN;
-		width = vga.draw.width;
-		height = vga.draw.height;
 	}
 #endif
 
@@ -4400,7 +4393,7 @@ static void GUI_StartUp() {
     sdl.desktop.pixelFormat = SDL_GetWindowPixelFormat(sdl.window);
     LOG_MSG("SDL: Current window pixel format: %s", SDL_GetPixelFormatName(sdl.desktop.pixelFormat));
     sdl.desktop.bpp=8*SDL_BYTESPERPIXEL(sdl.desktop.pixelFormat);
-    if (SDL_BITSPERPIXEL(sdl.desktop.pixelFormat) == 24)
+    if (SDL_BYTESPERPIXEL(sdl.desktop.pixelFormat) == 3)
         LOG_MSG("SDL: You are running in 24 bpp mode, this will slow down things!");
 #else
     if (!initgl) {
@@ -6453,6 +6446,14 @@ void GFX_Events() {
                     MAPPER_CheckKeyboardLayout();
                     if (isJPkeyboard) break;
                 }
+            }
+#endif
+#if defined(C_SDL2)
+            if (event.type == SDL_KEYDOWN && !event.key.repeat &&
+                    (SDL_KEYSYM_SYM(event.key) == SDLK_RETURN || SDL_KEYSYM_SYM(event.key) == SDLK_KP_ENTER) &&
+                    (SDL_KEYSYM_MOD(event.key) & KMOD_ALT) && !(SDL_KEYSYM_MOD(event.key) & (KMOD_CTRL | KMOD_SHIFT | KMOD_GUI))) {
+                SwitchFullScreen(true);
+                break;
             }
 #endif
 #if defined (MACOSX)
@@ -8592,6 +8593,20 @@ int main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
 
     /* -- parse command line arguments */
     if (!DOSBOX_parse_argv()) return 1;
+
+    if (control->config_file_list.empty() && !control->opt_defaultconf) {
+        const char *envconf = getenv("DOSBOX_CONF");
+        if (envconf != NULL) {
+            const std::string list(envconf);
+            size_t start = 0;
+            while (start <= list.size()) {
+                size_t end = list.find(':', start);
+                if (end == std::string::npos) end = list.size();
+                if (end > start) control->config_file_list.push_back(list.substr(start, end - start));
+                start = end + 1;
+            }
+        }
+    }
 
     if (control->opt_time_limit > 0)
         time_limit_ms = (Bitu)(control->opt_time_limit * 1000);
