@@ -19,7 +19,9 @@
     Sam Lantinga
     slouken@libsdl.org
 */
+#if !defined(C_SDL3)
 #include "SDL_config.h"
+#endif
 
 /* This is the system specific header for the SDL CD-ROM API */
 

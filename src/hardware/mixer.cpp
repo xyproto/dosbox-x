@@ -64,7 +64,9 @@
 #define MIXER_SSIZE 4
 #define MIXER_VOLSHIFT 13
 
-#ifdef C_SDL2
+#if defined(C_SDL3)
+SDL_AudioStream *SDL3_AudioStream = NULL;
+#elif defined(C_SDL2)
 SDL_AudioDeviceID SDL2_AudioDevice = 0; /* valid IDs are 2 or higher, 1 for compat, 0 is never a valid ID */
 #endif
 
@@ -739,7 +741,9 @@ static void MIXER_MixData(Bitu fracs/*render up to*/) {
 }
 
 static void MIXER_FillUp(void) {
-#ifdef C_SDL2
+#if defined(C_SDL3)
+    SDL_LockAudioStream(SDL3_AudioStream);
+#elif defined(C_SDL2)
     SDL_LockAudioDevice(SDL2_AudioDevice);
 #else
     SDL_LockAudio();
@@ -747,7 +751,9 @@ static void MIXER_FillUp(void) {
     float index = PIC_TickIndex();
     if (index < 0) index = 0;
     MIXER_MixData((Bitu)((double)index * ((Bitu)mixer.samples_this_ms.w * mixer.samples_this_ms.fd)));
-#ifdef C_SDL2
+#if defined(C_SDL3)
+    SDL_UnlockAudioStream(SDL3_AudioStream);
+#elif defined(C_SDL2)
     SDL_UnlockAudioDevice(SDL2_AudioDevice);
 #else
     SDL_UnlockAudio();
@@ -766,7 +772,9 @@ void MIXER_MixSingle(Bitu /*val*/) {
 static void MIXER_Mix(void) {
     Bitu thr;
 
-#ifdef C_SDL2
+#if defined(C_SDL3)
+    SDL_LockAudioStream(SDL3_AudioStream);
+#elif defined(C_SDL2)
     SDL_LockAudioDevice(SDL2_AudioDevice);
 #else
     SDL_LockAudio();
@@ -798,7 +806,9 @@ static void MIXER_Mix(void) {
     memset(&mixer.work[mixer.work_in][0],0,sizeof(int32_t)*2*mixer.samples_this_ms.w);
     mixer.samples_rendered_ms.fn = 0;
     mixer.samples_rendered_ms.w = 0;
-#ifdef C_SDL2
+#if defined(C_SDL3)
+    SDL_UnlockAudioStream(SDL3_AudioStream);
+#elif defined(C_SDL2)
     SDL_UnlockAudioDevice(SDL2_AudioDevice);
 #else
     SDL_UnlockAudio();
@@ -878,6 +888,40 @@ static void SDLCALL MIXER_CallBack(void * userdata, Uint8 *stream, int len) {
         }
     }
 }
+
+#if defined(C_SDL3)
+static void SDLCALL MIXER_StreamCallBack(void * userdata, SDL_AudioStream *astream, int additional_amount, int total_amount) {
+    (void)total_amount;//UNUSED
+    static std::vector<Uint8> buffer;
+    if (additional_amount <= 0) return;
+    const int len = ((additional_amount + MIXER_SSIZE - 1) / MIXER_SSIZE) * MIXER_SSIZE;
+    if (buffer.size() < (size_t)len) buffer.resize((size_t)len);
+    MIXER_CallBack(userdata, buffer.data(), len);
+    SDL_PutAudioStreamData(astream, buffer.data(), len);
+}
+
+static int SDL3_SampleFrames = 0;
+
+static SDL_AudioStream *SDL3_OpenMixerStream(const SDL_AudioSpec &spec, SDL_AudioSpec &obtained) {
+    char frames[16];
+    snprintf(frames, sizeof(frames), "%u", mixer.blocksize);
+    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, frames);
+    SDL_AudioStream *astream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, MIXER_StreamCallBack, NULL);
+    if (astream == NULL) return NULL;
+    SDL_AudioSpec device;
+    int device_frames = 0;
+    if (SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(astream), &device, &device_frames) && device_frames > 0 && device.freq > 0)
+        SDL3_SampleFrames = (int)(((Sint64)device_frames * spec.freq) / device.freq);
+    else
+        SDL3_SampleFrames = (int)mixer.blocksize;
+    obtained = spec;
+    return astream;
+}
+
+#define MIXER_ObtainedSamples(obtained) ((unsigned int)SDL3_SampleFrames)
+#else
+#define MIXER_ObtainedSamples(obtained) ((unsigned int)(obtained).samples)
+#endif
 
 std::string mixerinfo() {
     std::string info="Channel  Main    Main(dB)\n";
@@ -1169,11 +1213,18 @@ void MIXER_Init() {
     spec.freq=(int)mixer.freq;
     spec.format=AUDIO_S16SYS;
     spec.channels=2;
+#if !defined(C_SDL3)
     spec.callback=MIXER_CallBack;
     spec.userdata=NULL;
     spec.samples=(Uint16)mixer.blocksize;
+#endif
 
-#ifdef C_SDL2
+#if defined(C_SDL3)
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+        LOG(LOG_MISC,LOG_DEBUG)("MIXER:Can't initialize SDL audio: %s , running in nosound mode.",SDL_GetError());
+        mixer.nosound = true;
+    }
+#elif defined(C_SDL2)
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) < 0) {
         LOG(LOG_MISC,LOG_DEBUG)("MIXER:Can't initialize SDL audio: %s , running in nosound mode.",SDL_GetError());
         mixer.nosound = true;
@@ -1183,7 +1234,9 @@ void MIXER_Init() {
     if (mixer.nosound) {
         LOG(LOG_MISC,LOG_DEBUG)("MIXER:No Sound Mode Selected.");
         TIMER_AddTickHandler(MIXER_Mix);
-#ifdef C_SDL2
+#if defined(C_SDL3)
+    } else if ((SDL3_AudioStream=SDL3_OpenMixerStream(spec, obtained)) == NULL) {
+#elif defined(C_SDL2)
     } else if ((SDL2_AudioDevice=SDL_OpenAudioDevice(NULL, 0, &spec, &obtained, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE | SDL_AUDIO_ALLOW_SAMPLES_CHANGE)) == 0) {
 #else
     } else if (SDL_OpenAudio(&spec, &obtained) <0 ) {
@@ -1195,21 +1248,26 @@ void MIXER_Init() {
         mixer.nosound = true;
         LOG(LOG_MISC,LOG_DEBUG)("MIXER:Failed to get the sample format I wanted.");
         TIMER_AddTickHandler(MIXER_Mix);
-#ifdef C_SDL2
+#if defined(C_SDL3)
+        SDL_DestroyAudioStream(SDL3_AudioStream);
+        SDL3_AudioStream = NULL;
+#elif defined(C_SDL2)
         SDL_CloseAudioDevice(SDL2_AudioDevice);
         SDL2_AudioDevice = 0;
 #else
         SDL_CloseAudio();
 #endif
     } else {
-        if(((Bitu)mixer.freq != (Bitu)obtained.freq) || ((Bitu)mixer.blocksize != (Bitu)obtained.samples))
-            LOG(LOG_MISC,LOG_DEBUG)("MIXER:Got different values from SDL: freq %d, blocksize %d",(int)obtained.freq,(int)obtained.samples);
+        if(((Bitu)mixer.freq != (Bitu)obtained.freq) || ((Bitu)mixer.blocksize != (Bitu)MIXER_ObtainedSamples(obtained)))
+            LOG(LOG_MISC,LOG_DEBUG)("MIXER:Got different values from SDL: freq %d, blocksize %d",(int)obtained.freq,(int)MIXER_ObtainedSamples(obtained));
 
         mixer.freq=(unsigned int)obtained.freq;
-        mixer.blocksize=obtained.samples;
+        mixer.blocksize=MIXER_ObtainedSamples(obtained);
         TIMER_AddTickHandler(MIXER_Mix);
         if (mixer.sampleaccurate) PIC_AddEvent(MIXER_MixSingle,1000.0 / mixer.freq);
-#ifdef C_SDL2
+#if defined(C_SDL3)
+        SDL_ResumeAudioStreamDevice(SDL3_AudioStream);
+#elif defined(C_SDL2)
         SDL_PauseAudioDevice(SDL2_AudioDevice, 0);
 #else
         SDL_PauseAudio(0);
@@ -1251,7 +1309,7 @@ void MIXER_Init() {
         (unsigned int)obtained.freq,
         (unsigned int)mixer.freq,
         (unsigned int)obtained.channels,
-        (unsigned int)obtained.samples,
+        (unsigned int)MIXER_ObtainedSamples(obtained),
         (unsigned int)0,
         (unsigned int)0,
         (unsigned int)0,

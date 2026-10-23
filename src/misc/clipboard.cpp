@@ -337,17 +337,23 @@ static void GenKBStroke(const UINT uiScanCode, const bool bDepressed, const SDLM
 
     SDL_Event evntKeyStroke = { 0 };
     evntKeyStroke.type = bDepressed ? SDL_KEYDOWN : SDL_KEYUP;
-#if defined(C_SDL2)
-    evntKeyStroke.key.keysym.scancode = SDL_GetScancodeFromKey(sdlkey);
+#if defined(C_SDL3)
+    SDL_KEYSYM_SCANCODE(evntKeyStroke.key) = SDL_GetScancodeFromKey(sdlkey, NULL);
+#elif defined(C_SDL2)
+    SDL_KEYSYM_SCANCODE(evntKeyStroke.key) = SDL_GetScancodeFromKey(sdlkey);
 #else
-    evntKeyStroke.key.keysym.scancode = uiScanCode & 0xFF;
+    SDL_KEYSYM_SCANCODE(evntKeyStroke.key) = uiScanCode & 0xFF;
 #endif
-    evntKeyStroke.key.keysym.sym = sdlkey;
-    evntKeyStroke.key.keysym.mod = keymods;
+    SDL_KEYSYM_SYM(evntKeyStroke.key) = sdlkey;
+    SDL_KEYSYM_MOD(evntKeyStroke.key) = keymods;
 #if !defined(C_SDL2)
     evntKeyStroke.key.keysym.unicode = 0;
 #endif
+#if defined(C_SDL3)
+    evntKeyStroke.key.down = bDepressed;
+#else
     evntKeyStroke.key.state = bDepressed ? SDL_PRESSED : SDL_RELEASED;
+#endif
     SDL_PushEvent(&evntKeyStroke);
 }
 

@@ -1871,25 +1871,25 @@ void voodoo_ogl_reset_videomode(void) {
 	int value;
 
 	bool few_colors = false;
-	if (SDL_GL_GetAttribute(SDL_GL_RED_SIZE, &value) == 0) {
+	if (!SDL_FAILED(SDL_GL_GetAttribute(SDL_GL_RED_SIZE, &value))) {
 		if (value < 8) few_colors = true;
 	}
-	if (SDL_GL_GetAttribute(SDL_GL_GREEN_SIZE, &value) == 0) {
+	if (!SDL_FAILED(SDL_GL_GetAttribute(SDL_GL_GREEN_SIZE, &value))) {
 		if (value < 8) few_colors = true;
 	}
-	if (SDL_GL_GetAttribute(SDL_GL_BLUE_SIZE, &value) == 0) {
+	if (!SDL_FAILED(SDL_GL_GetAttribute(SDL_GL_BLUE_SIZE, &value))) {
 		if (value < 8) few_colors = true;
 	}
 	if (few_colors) LOG_MSG("opengl: warning: graphics mode with insufficient color depth");
 
-	if (SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE, &value) == 0) {
+	if (!SDL_FAILED(SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE, &value))) {
 		if (value < 24) LOG_MSG("opengl: warning: depth buffer with insufficient resolution");
 	}
 
-	if (SDL_GL_GetAttribute(SDL_GL_STENCIL_SIZE, &value) == 0) {
+	if (!SDL_FAILED(SDL_GL_GetAttribute(SDL_GL_STENCIL_SIZE, &value))) {
 		if (value < 1) has_stencil = false;
 	}
-	if (SDL_GL_GetAttribute(SDL_GL_ALPHA_SIZE, &value) == 0) {
+	if (!SDL_FAILED(SDL_GL_GetAttribute(SDL_GL_ALPHA_SIZE, &value))) {
 		if (value < 8) has_alpha = false;
 	}
 

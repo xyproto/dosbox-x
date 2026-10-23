@@ -42,6 +42,9 @@
 #include "setup.h"
 #include "control.h"
 #include "SDL.h"
+#include "sdl3_compat.h"
+
+int GFX_ShowCursor(int toggle);
 
 #if defined(_MSC_VER)
 # pragma warning(disable:4244) /* const fmath::local::uint64_t to double possible loss of data */
@@ -711,7 +714,7 @@ void PC98_ChangeMouseFunction(bool nec)
 void DrawCursor() {
     if (mouse.hidden || mouse.inhibit_draw) return;
     if (usesystemcursor&&!MOUSE_IsLocked()) {
-        SDL_ShowCursor(SDL_ENABLE);
+        GFX_ShowCursor(SDL_ENABLE);
         return;
     }
     INT10_SetCurMode();
@@ -1613,7 +1616,7 @@ static Bitu INT33_Handler(void) {
             else RestoreCursorBackgroundText();
             if (mouse.hidden == 0) mouse.hidden_at = PIC_FullIndex();
             mouse.hidden++;
-            if (usesystemcursor&&!MOUSE_IsLocked()) SDL_ShowCursor(SDL_DISABLE);
+            if (usesystemcursor&&!MOUSE_IsLocked()) GFX_ShowCursor(SDL_DISABLE);
         }
         break;
     case 0x03:  /* MS MOUSE v1.0+ - RETURN POSITION AND BUTTON STATUS */
@@ -2650,11 +2653,11 @@ static inline void CmdAbsPointerCommand() {
                 break;
         case ABSPOINTER_RELATIVE:
                 vmware_mouse = false;
-                if (!MOUSE_IsLocked()) SDL_ShowCursor(SDL_ENABLE);
+                if (!MOUSE_IsLocked()) GFX_ShowCursor(SDL_ENABLE);
                 break;
         case ABSPOINTER_ABSOLUTE:
                 vmware_mouse = true;
-                if (!MOUSE_IsLocked()) SDL_ShowCursor(SDL_DISABLE);
+                if (!MOUSE_IsLocked()) GFX_ShowCursor(SDL_DISABLE);
                 break;
         default:
                 LOG_MSG("VMWARE: unknown mouse subcommand 0x%08x", reg_ebx);

@@ -4,6 +4,7 @@
 #include "video.h"
 
 #include "SDL.h"
+#include "sdl3_compat.h"
 
 #ifdef __WIN32__
 #include "SDL_syswm.h"
@@ -122,7 +123,9 @@ struct SDL_Block {
             uint16_t width = 0, height = 0;
         } window;
         uint8_t bpp = 0;
-#if defined(C_SDL2)
+#if defined(C_SDL3)
+        SDL_PixelFormat pixelFormat = SDL_PIXELFORMAT_UNKNOWN;
+#elif defined(C_SDL2)
         uint32_t pixelFormat = 0;
 #endif
         bool fullscreen = false;
@@ -259,6 +262,64 @@ typedef struct {
 	int	x, y;
 } xyp;
 BOOL CALLBACK EnumDispProc(HMONITOR hMon, HDC dcMon, RECT* pRcMon, LPARAM lParam);
+#endif
+
+#if defined(C_SDL2)
+static inline int GFX_GetNumDisplays(void) {
+#if defined(C_SDL3)
+    int count = 0;
+    SDL_DisplayID *displays = SDL_GetDisplays(&count);
+    SDL_free(displays);
+    return count;
+#else
+    return SDL_GetNumVideoDisplays();
+#endif
+}
+
+#if defined(C_SDL3)
+static inline SDL_DisplayID GFX_GetDisplayID(int index) {
+    int count = 0;
+    SDL_DisplayID id = 0;
+    SDL_DisplayID *displays = SDL_GetDisplays(&count);
+    if (displays != NULL && index >= 0 && index < count) id = displays[index];
+    SDL_free(displays);
+    return id ? id : SDL_GetPrimaryDisplay();
+}
+#else
+static inline int GFX_GetDisplayID(int index) {
+    return index;
+}
+#endif
+
+static inline int GFX_GetDisplayBounds(int index, SDL_Rect *rect) {
+#if defined(C_SDL3)
+    return SDL_GetDisplayBounds(GFX_GetDisplayID(index), rect) ? 0 : -1;
+#else
+    return SDL_GetDisplayBounds(index, rect);
+#endif
+}
+
+static inline int GFX_GetDesktopDisplayMode(int index, SDL_DisplayMode *mode) {
+#if defined(C_SDL3)
+    const SDL_DisplayMode *desktop = SDL_GetDesktopDisplayMode(GFX_GetDisplayID(index));
+    if (desktop == NULL) return -1;
+    *mode = *desktop;
+    return 0;
+#else
+    return SDL_GetDesktopDisplayMode(index, mode);
+#endif
+}
+
+static inline int GFX_GetCurrentDisplayMode(int index, SDL_DisplayMode *mode) {
+#if defined(C_SDL3)
+    const SDL_DisplayMode *current = SDL_GetCurrentDisplayMode(GFX_GetDisplayID(index));
+    if (current == NULL) return -1;
+    *mode = *current;
+    return 0;
+#else
+    return SDL_GetCurrentDisplayMode(index, mode);
+#endif
+}
 #endif
 
 #endif /*DOSBOX_SDLMAIN_H*/

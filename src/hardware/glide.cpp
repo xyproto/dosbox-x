@@ -35,7 +35,9 @@
 using namespace std;
 
 #include "SDL.h"
+#if !defined(C_SDL3)
 #include "SDL_syswm.h"
+#endif
 
 #if defined (WIN32)
 #include <windows.h>
@@ -164,9 +166,17 @@ static void write_gl(Bitu port,Bitu val,Bitu iolen)
 static void statWMInfo(void)
 {
     // Get hwnd information
+#if defined(C_SDL3)
+    SDL_PropertiesID props = SDL_GetWindowProperties(sdl.window);
+    if(props != 0) {
+# if defined (WIN32)
+        hwnd = (HostPt)SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
+# elif defined (C_X11) && defined(LINUX)
+        hwnd = (HostPt)(uintptr_t)SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
+# endif
+#elif defined(C_SDL2)
     SDL_SysWMinfo wmi;
     SDL_VERSION(&wmi.version);
-#if defined(C_SDL2)
     if(SDL_GetWindowWMInfo(sdl.window, &wmi)) {
 # if defined (WIN32)
         hwnd = (HostPt)wmi.info.win.window;
@@ -174,6 +184,7 @@ static void statWMInfo(void)
         hwnd = (HostPt)wmi.info.x11.window;
 # endif
 #else
+    SDL_SysWMinfo wmi;
     SDL_VERSION(&wmi.version);
     if(SDL_GetWMInfo(&wmi)) {
 # if defined (WIN32)

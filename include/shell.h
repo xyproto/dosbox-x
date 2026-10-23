@@ -23,7 +23,9 @@
 #include "programs.h"
 
 #include <SDL.h>
-#if SDL_VERSION_ATLEAST(2, 0, 0)
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+#define SDL_STRING "SDL3"
+#elif SDL_VERSION_ATLEAST(2, 0, 0)
 #define SDL_STRING "SDL2"
 #else
 #define SDL_STRING "SDL1"

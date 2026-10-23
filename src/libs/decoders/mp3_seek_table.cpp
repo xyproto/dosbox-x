@@ -89,6 +89,7 @@
 #define XXH_INLINE_ALL
 #include "xxhash.h"
 #include "mp3_seek_table.h"
+#include "SDL_sound.h"
 
 // C++ scope modifiers
 using std::map;

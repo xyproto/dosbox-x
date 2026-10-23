@@ -107,10 +107,10 @@ void OUTPUT_GAMELINK_InputEvent()
                 // Build event
                 SDL_Event ev;
                 ev.key.type = 0;
-                ev.key.keysym.scancode = scancode;
+                SDL_KEYSYM_SCANCODE(ev.key) = scancode;
             
-                ev.key.keysym.mod = KMOD_NONE; // todo
-                ev.key.keysym.sym = SDLK_UNKNOWN; // todo
+                SDL_KEYSYM_MOD(ev.key) = KMOD_NONE; // todo
+                SDL_KEYSYM_SYM(ev.key) = SDLK_UNKNOWN; // todo
 
                 const uint32_t mask = 1 << bit;
                 if ( ( key & mask ) && !( old & mask ) ) {

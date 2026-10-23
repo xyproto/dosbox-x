@@ -32,7 +32,12 @@
 #define SDL_TTF_H_
 
 #include "SDL.h"
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+#include "SDL_begin_code.h"
+#define DECLSPEC SDL_DECLSPEC
+#else
 #include "begin_code.h"
+#endif
 
 /* Set up for C function definitions, even when using C++ */
 #ifdef __cplusplus
@@ -82,7 +87,9 @@ extern "C" {
    it should NOT be used to fill a version structure, instead you should
    use the SDL_TTF_VERSION() macro.
  */
+#if !SDL_VERSION_ATLEAST(3, 0, 0)
 extern DECLSPEC const SDL_version * SDLCALL TTF_Linked_Version(void);
+#endif
 
 /* ZERO WIDTH NO-BREAKSPACE (Unicode byte order mark) */
 #define UNICODE_BOM_NATIVE  0xFEFF
@@ -287,7 +294,11 @@ extern DECLSPEC int TTF_GetFontKerningSizeGlyphs(TTF_Font *font, Uint16 previous
 #ifdef __cplusplus
 }
 #endif
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+#include "SDL_close_code.h"
+#else
 #include "close_code.h"
+#endif
 
 #endif /* SDL_TTF_H_ */
 
