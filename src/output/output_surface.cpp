@@ -52,13 +52,23 @@ void OUTPUT_SURFACE_Select()
 }
 
 #if defined(C_SDL2)
+static void OUTPUT_SURFACE_SetMinimumSize(int width, int height)
+{
+#if defined(C_SDL3)
+    int min_width = 0, min_height = 0;
+    if (!sdl.update_window || (SDL_GetWindowMinimumSize(sdl.window, &min_width, &min_height) && min_width == width && min_height == height))
+        return;
+#endif
+    SDL_SetWindowMinimumSize(sdl.window, width, height);
+}
+
 Bitu OUTPUT_SURFACE_SetSize()
 {
     Bitu bpp = 0;
     Bitu retFlags = 0;
     (void)bpp;
 
-    SDL_SetWindowMinimumSize(sdl.window, 1, 1); /* NTS: 0 x 0 is not valid */
+    OUTPUT_SURFACE_SetMinimumSize(1, 1); /* NTS: 0 x 0 is not valid */
 
     sdl.clip.w = sdl.draw.width;
     sdl.clip.h = sdl.draw.height;
@@ -184,7 +194,7 @@ Bitu OUTPUT_SURFACE_SetSize()
             sdl.surface->h < (sdl.clip.y+sdl.clip.h)) {
             /* the window surface must not be smaller than the size we want!
              * This is a way to prevent that! */
-            SDL_SetWindowMinimumSize(sdl.window, sdl.clip.x+sdl.clip.w, sdl.clip.y+sdl.clip.h);
+            OUTPUT_SURFACE_SetMinimumSize(sdl.clip.x+sdl.clip.w, sdl.clip.y+sdl.clip.h);
             sdl.window = GFX_SetSDLWindowMode(sdl.clip.x+sdl.clip.w, sdl.clip.y+sdl.clip.h, SCREEN_SURFACE);
             if (sdl.window == NULL)
                 E_Exit("Could not set windowed video mode %ix%i: %s", (int)sdl.draw.width, (int)sdl.draw.height, SDL_GetError());
@@ -626,6 +636,18 @@ bool OUTPUT_SURFACE_StartUpdate(uint8_t* &pixels, Bitu &pitch)
             }
             else
             {
+#if defined(C_SDL2)
+                SDL_Surface *s = SDL_GetWindowSurface(sdl.window);
+                if (s == NULL)
+                    return false;
+                sdl.surface = s;
+                if (GFX_IsFullscreen() || sdl.clip.x < 0 || sdl.clip.y < 0 || sdl.clip.x + (int)sdl.draw.width > s->w || sdl.clip.y + (int)sdl.draw.height > s->h) {
+                    if ((int)sdl.draw.width > s->w || (int)sdl.draw.height > s->h)
+                        return false;
+                    sdl.clip.x = (s->w - (int)sdl.draw.width) / 2;
+                    sdl.clip.y = (s->h - (int)sdl.draw.height) / 2;
+                }
+#endif
                 if (SDL_MUSTLOCK(sdl.surface) && SDL_FAILED(SDL_LockSurface(sdl.surface)))
                     return false;
                 pixels = (uint8_t *)sdl.surface->pixels;

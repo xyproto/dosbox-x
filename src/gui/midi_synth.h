@@ -330,14 +330,29 @@ private:
 	fluid_settings_t *settings;
 	fluid_synth_t *synth;
 	fluid_audio_driver_t* adriver;
+	void LoadFont(void) {
+		if (soundfont_id != -1 || soundfont.empty()) return;
+		soundfont_id = fluid_synth_sfload(synth, soundfont.c_str(), 1);
+		if (soundfont_id == FLUID_FAILED) {
+			soundfont.clear();
+			soundfont_id = -1;
+			sffile = "Not available";
+			return;
+		}
+		sffile = soundfont;
+		fsinfo = "Sound font: " + soundfont;
+		LOG_MSG("MIDI:fluidsynth: Loaded SoundFont: %s", soundfont.c_str());
+	}
 public:
 	MidiHandler_fluidsynth() : MidiHandler() {};
 	const char* GetName(void) override { return "fluidsynth"; }
 	void PlaySysex(uint8_t * sysex, Bitu len) override {
+		LoadFont();
 		fluid_synth_sysex(synth, (char*)sysex, (int)len, NULL, NULL, NULL, 0);
 	}
 
 	void PlayMsg(uint8_t * msg) override {
+		LoadFont();
 		unsigned char chanID = msg[0] & 0x0F;
 		switch (msg[0] & 0xF0) {
 		case 0x80:
@@ -398,6 +413,11 @@ public:
             }
         }
 		soundfont.assign(sf);
+		fluid_set_log_function(FLUID_PANIC, synth_log, NULL);
+		fluid_set_log_function(FLUID_ERR, synth_log, NULL);
+		fluid_set_log_function(FLUID_WARN, synth_log, NULL);
+		fluid_set_log_function(FLUID_INFO, synth_log, NULL);
+		fluid_set_log_function(FLUID_DBG, synth_log, NULL);
 		settings = new_fluid_settings();
 
 		if (strcmp(section->Get_string("fluid.driver"), "default") != 0) {
@@ -475,24 +495,10 @@ public:
 
 		fluid_synth_set_chorus(synth, section->Get_int("fluid.chorus.number"), atof(section->Get_string("fluid.chorus.level")), atof(section->Get_string("fluid.chorus.speed")), atof(section->Get_string("fluid.chorus.depth")), section->Get_int("fluid.chorus.type"));
 		LOG_MSG("MIDI:fluidsynth: version %d.%d.%d", major, minor, micro);
-		/* Optionally load a soundfont */
-		if (!soundfont.empty()) {
-			soundfont_id = fluid_synth_sfload(synth, soundfont.c_str(), 1);
-			if (soundfont_id == FLUID_FAILED) {
-				/* Just consider this a warning (fluidsynth already prints) */
-                soundfont.clear();
-				soundfont_id = -1;
-			}
-			else {
-				sffile=soundfont;
-				fsinfo="Sound font: "+soundfont;
-				LOG_MSG("MIDI:fluidsynth: Loaded SoundFont: %s", soundfont.c_str());
-			}
-		}
-		else {
-            soundfont_id = -1;
-			LOG_MSG("MIDI:fluidsynth: No SoundFont loaded");
-		}
+		/* Optionally load a soundfont, on first use */
+		soundfont_id = -1;
+		if (soundfont.empty())
+			LOG_MSG("MIDI:fluidsynth: No SoundFont configured");
         if(soundfont_id == -1) sffile = "Not available";
         return true;
 	}

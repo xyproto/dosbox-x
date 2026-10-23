@@ -270,8 +270,8 @@ if test x$enable_optimize != xno; then
 	    CFLAGS="$CFLAGS -Os"
 	    CXXFLAGS="$CXXFLAGS -Os"
     else
-	    CFLAGS="$CFLAGS -O2"
-	    CXXFLAGS="$CXXFLAGS -O2"
+	    CFLAGS="$CFLAGS -O3"
+	    CXXFLAGS="$CXXFLAGS -O3"
     fi
 fi
 
