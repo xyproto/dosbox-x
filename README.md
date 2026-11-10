@@ -1,6 +1,6 @@
 # xyproto/dosbox-x
 
-This is a fork of DOSBox-X, with added support for SDL3.
+This is a fork of DOSBox-X, with added support for SDL3, PipeWire and pressing alt-return to toggle fullscreen.
 
 The original README.md follows:
 
