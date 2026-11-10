@@ -1,3 +1,10 @@
+# xyproto/dosbox-x
+
+This is a fork of DOSBox-X, with added support for SDL3.
+
+The original README.md follows:
+
+---
 
 **Welcome to the DOSBox-X project homepage located on GitHub.**
 
