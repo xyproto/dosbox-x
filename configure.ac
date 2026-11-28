@@ -1,5 +1,5 @@
 dnl Init.
-AC_INIT(dosbox-x,2026.10.23,[https://github.com/joncampbell123/dosbox-x/issues],[],[https://dosbox-x.com])
+AC_INIT(dosbox-x,2026.11.28,[https://github.com/xyproto/dosbox-x/issues],[],[https://dosbox-x.com])
 COPYRIGHT_YEAR=`echo $PACKAGE_VERSION | cut -c1-4`
 AC_SUBST([COPYRIGHT_YEAR])
 AC_PREREQ(2.60)
@@ -110,7 +110,7 @@ case "$host_os" in
     HOST_VERSION=`sw_vers -productVersion | cut -d. -f1,2`
     major=`echo $HOST_VERSION | cut -d. -f1`
     minor=`echo $HOST_VERSION | cut -d. -f2`
-    
+
     version_num=`expr $major \* 100 + $minor`
 
     if test "$version_num" -lt 1015; then
@@ -225,7 +225,7 @@ OLDCPPFLAGS="$CPPFLAGS"
 OLDCXXFLAGS="$CXXFLAGS"
 
 AC_MSG_CHECKING([checking for C++14 support])
-AC_CHECK_CXXFLAGS([ -std=gnu++14 ], [  ], 
+AC_CHECK_CXXFLAGS([ -std=gnu++14 ], [  ],
     AC_MSG_ERROR([ Your compiler must support C++14 or better ])
 )
 
@@ -244,7 +244,7 @@ dnl This is how the build script can specify a HX DOS extender target
 AH_TEMPLATE(C_HX_DOS,[Define to 1 to target HX DOS])
 AC_ARG_ENABLE(hx-dos,AC_HELP_STRING([--enable-hx-dos],[Enable HX target]),enable_hx=yes)
 
-dnl This is how the build script can use libopencow for win9x unicode 
+dnl This is how the build script can use libopencow for win9x unicode
 # AH_TEMPLATE(C_OPENCOW,[Define to 1 to enable opencow])
 AC_ARG_ENABLE(opencow,AC_HELP_STRING([--enable-opencow],[Enable OpenCOW]),enable_opencow=yes)
 
@@ -267,16 +267,16 @@ CXXFLAGS=["`echo $CXXFLAGS' ' | sed -e 's/-O[^ ]* //g'`"]
 
 if test x$enable_optimize != xno; then
     if test x$enable_emscripten = xyes; then
-	    CFLAGS="$CFLAGS -Os"
-	    CXXFLAGS="$CXXFLAGS -Os"
+      CFLAGS="$CFLAGS -Os"
+      CXXFLAGS="$CXXFLAGS -Os"
     else
-	    CFLAGS="$CFLAGS -O3"
-	    CXXFLAGS="$CXXFLAGS -O3"
+      CFLAGS="$CFLAGS -O3"
+      CXXFLAGS="$CXXFLAGS -O3"
     fi
 fi
 
 if test x$enable_emscripten = xyes; then
-	AC_DEFINE(C_EMSCRIPTEN,1,[Targeting Emscripten])
+  AC_DEFINE(C_EMSCRIPTEN,1,[Targeting Emscripten])
   AC_DEFINE(C_DIRECTSERIAL, 0, [ Define to 1 if you want serial pass-through support (Win32, Posix and OS/2).])
 fi
 
@@ -377,7 +377,7 @@ AC_CHECK_HEADER([mach/mach.h], [
 AC_CHECK_FUNC([mach_vm_remap],[AC_DEFINE(C_HAVE_MACH_VM_REMAP,1)])
 ])
 
-dnl Check for mprotect. Needed for 64 bits linux 
+dnl Check for mprotect. Needed for 64 bits linux
 AH_TEMPLATE(C_HAVE_MPROTECT,[Define to 1 if you have the mprotect function])
 AC_CHECK_HEADER([sys/mman.h], [
 AC_CHECK_FUNC([mprotect],[AC_DEFINE(C_HAVE_MPROTECT,1)])
@@ -419,7 +419,7 @@ AC_MSG_CHECKING(for setpriority support)
 AC_LINK_IFELSE([AC_LANG_SOURCE([
 #include <sys/resource.h>
 int main(int argc,char **argv) {
-	return setpriority (PRIO_PROCESS, 0,PRIO_MIN+PRIO_MAX);
+  return setpriority (PRIO_PROCESS, 0,PRIO_MIN+PRIO_MAX);
 };
 ])],AC_MSG_RESULT(yes);AC_DEFINE(C_SET_PRIORITY,1),AC_MSG_RESULT(no))
 
@@ -460,7 +460,7 @@ AC_CHECK_CXXFLAGS([ -Wall ])
 AC_CHECK_CXXFLAGS([ -Wextra ])
 AC_CHECK_CXXFLAGS([ -Wunused ])
 AC_CHECK_CXXFLAGS([ -pedantic ])
-AC_CHECK_CXXFLAGS([ -Wno-error=format-security ])     # imfc.cpp and later versions of GCC, see https://github.com/joncampbell123/dosbox-x/issues/4436
+AC_CHECK_CXXFLAGS([ -Wno-error=format-security ])     # imfc.cpp and later versions of GCC
 AC_CHECK_CXXFLAGS([ -Wno-error=incompatible-pointer-types ]) # required to compile speexdsp/fftwrap.c with GCC 14
 #AC_CHECK_CXXFLAGS([ -Wconversion ])      DO NOT ENABLE. THIS WARNING IS WAY TOO PEDANTIC TO BE USEFUL, EXCEPT FOR SPECIFIC CASES
 #AC_CHECK_CXXFLAGS([ -Wsign-conversion ])
@@ -590,7 +590,7 @@ AC_SUBST([SDL_STRING])
 AH_TEMPLATE(C_GAMELINK,[Define to 1 to enable game link headless mode])
 AC_CHECK_LIB(rt, main, have_rt_lib=yes, have_rt_lib=no , )
 AC_ARG_ENABLE(gamelink,AC_HELP_STRING([--disable-gamelink],[Disable headless game link output mode (only for SDL2)]),,enable_gamelink=yes)
-AC_MSG_CHECKING(whether gamelink is enabled) 
+AC_MSG_CHECKING(whether gamelink is enabled)
 if test x$enable_gamelink = xyes; then
   if test "x$SDL_STRING" = "xSDL2"; then
     AC_MSG_RESULT(yes)
@@ -709,7 +709,7 @@ case "$host" in
        AC_DEFINE(C_DIRECTSERIAL, 1, [ Define to 1 if you want serial pass-through support (Win32, Posix and OS/2).])
        ;;
     *-*-darwin*)
-       dnl We have a problem here: both Mac OS X and Darwin report 
+       dnl We have a problem here: both Mac OS X and Darwin report
        dnl the same signature "powerpc-apple-darwin*" - so we have
        dnl to do more to distinguish them.
        dnl For now I am lazy and do not add proper detection code.
@@ -741,7 +741,7 @@ case "$host" in
        dnl Disabled directserial for now. It doesn't do anything without
        dnl specifying an extra ifdef in directserial_posix.*
        dnl directserial detection should be rewritten to test for the needed
-       dnl functions and headers. I currently do not know 
+       dnl functions and headers. I currently do not know
        dnl which ones are needed for BSD
        AC_DEFINE(BSD, 1, [Compiling on BSD])
        dnl FEATURE: Whether to support direct serial port pass-through
@@ -791,7 +791,7 @@ AM_CONDITIONAL(EMSCRIPTEN, test x"$enable_emscripten" = x"yes")
 
 dnl The target cpu checks for dynamic cores
 AH_TEMPLATE(C_TARGETCPU,[The type of cpu this target has])
-AC_MSG_CHECKING(for target cpu type) 
+AC_MSG_CHECKING(for target cpu type)
 case "$host_cpu" in
   x86_64 | amd64)
     AC_DEFINE(C_TARGETCPU,X86_64)
@@ -881,9 +881,9 @@ AC_CHECK_LIB(ncurses, initscr, curses_lib=ncurses, , )
 AC_CHECK_LIB(pdcurses, initscr, curses_lib=pdcurses, , )
 # Check if this system's ncurses uses a separate tinfo library
 AC_CHECK_LIB(tinfo, nodelay,
-	     if test x$curses_lib = xncurses ; then
-	       LIBS="$LIBS -ltinfo";
-	     fi)
+       if test x$curses_lib = xncurses ; then
+         LIBS="$LIBS -ltinfo";
+       fi)
 
 dnl LIBRARY TEST: libzlib
 AC_CHECK_HEADER(zlib.h,have_zlib_h=yes,)
@@ -1021,7 +1021,7 @@ if test x$host = xi386-pc-os2-emx ; then
   LIBS_BACKUP=$LIBS;
   LIBS="$LIBS -lSDL_Net";
   AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include <SDL_Net.h>]],[[
-	SDLNet_Init ();
+  SDLNet_Init ();
   ]])], [AC_MSG_RESULT(yes); have_sdl_net_lib=yes], AC_MSG_RESULT(no))
   LIBS=$LIBS_BACKUP
 fi
@@ -1062,17 +1062,17 @@ AC_HELP_STRING([--enable-alsa-midi],[compile with alsa midi support (default yes
  no)  alsa_midi=false;;
 esac],
 [alsa_midi=true])
-if test x$alsa_midi = xtrue ; then 
+if test x$alsa_midi = xtrue ; then
   CXXFLAGS="$CXXFLAGS $ALSA_CFLAGS"
 fi
 
 dnl FEATURE: MT32 (MUNT) emulation
 AH_TEMPLATE(C_MT32,[Define to 1 to enable MT32 emulation])
 AC_ARG_ENABLE(mt32,AC_HELP_STRING([--disable-mt32],[Disable MT32 emulation]),,enable_mt32=yes)
-AC_MSG_CHECKING(whether MT32 emulation will be enabled) 
+AC_MSG_CHECKING(whether MT32 emulation will be enabled)
 
 # test
-if test x$enable_mt32 = xyes ; then 
+if test x$enable_mt32 = xyes ; then
   case "$host_cpu" in
     x86_64 | amd64)
       AC_MSG_RESULT(yes)
@@ -1102,7 +1102,7 @@ if test x$enable_mt32 = xyes ; then
 else
   enable_mt32=no
   AC_MSG_RESULT(no)
-fi 
+fi
 AM_CONDITIONAL(C_MT32, test "x$enable_mt32" = "xyes")
 
 dnl On some Linux platforms, std::atomic needs a helper library
@@ -1147,10 +1147,10 @@ AC_ARG_ENABLE(debug,AC_HELP_STRING([--enable-debug],[Enable debug mode]),[
    elif test x$curses_lib != x -a x$have_curses_h = xyes; then
      LIBS="$LIBS -l$curses_lib"
      AC_DEFINE(C_DEBUG,1)
-     if test x$enable_debug = xheavy ; then 
+     if test x$enable_debug = xheavy ; then
        AC_DEFINE(C_HEAVY_DEBUG,1)
      fi
-   else 
+   else
      AC_MSG_ERROR([Can't find curses, which is required for debug mode])
    fi
 ],)
@@ -1159,7 +1159,7 @@ dnl automake 1.14 and upwards rewrite the host to have always 64 bit unless i386
 dnl this can make building a 32 bit executable a bit tricky, as dosbox relies on the host to select the
 dnl dynamic/dynrec core
 AC_MSG_CHECKING([whether Apple user wants to override the build process to produce a 32 bit binary])
-case "$host" in 
+case "$host" in
   *-*-darwin*)
    if test x$c_targetcpu = xx86_64 -a x$c_sizep = x4 ; then
      AC_MSG_RESULT(yes)
@@ -1193,8 +1193,8 @@ fi
 dnl FEATURE: Whether to enable recompiling dynamic core
 AH_TEMPLATE(C_DYNREC,[Define to 1 to use recompiling cpu core])
 AC_ARG_ENABLE(dynrec,AC_HELP_STRING([--disable-dynrec],[Disable recompiling cpu core]),,enable_dynrec=yes)
-AC_MSG_CHECKING(whether recompiling cpu core will be enabled) 
-if test x$enable_dynrec = xno -o x$enable_dynamic_core = xno; then 
+AC_MSG_CHECKING(whether recompiling cpu core will be enabled)
+if test x$enable_dynrec = xno -o x$enable_dynamic_core = xno; then
    AC_MSG_RESULT(no)
 # test for MIPS32 is missing from this Dynamic Recompiler whitelist
 elif test x$c_targetcpu = xx86 -o x$c_targetcpu = xx86_64 -o x$c_targetcpu = xarm; then
@@ -1214,19 +1214,19 @@ fi
 dnl FEATURE: Whether to emulate the floating point unit
 AH_TEMPLATE(C_FPU,[Define to 1 to enable floating point emulation])
 AC_ARG_ENABLE(fpu,AC_HELP_STRING([--disable-fpu],[Disable fpu support]),,enable_fpu=yes)
-AC_MSG_CHECKING(whether fpu emulation will be enabled) 
-if test x$enable_fpu = xyes ; then 
+AC_MSG_CHECKING(whether fpu emulation will be enabled)
+if test x$enable_fpu = xyes ; then
   AC_MSG_RESULT(yes)
   AC_DEFINE(C_FPU,1)
-else 
+else
   AC_MSG_RESULT(no)
-fi 
+fi
 
 AH_TEMPLATE(C_FPU_X86,[Define to 1 to use a x86/x64 assembly fpu core])
 AC_ARG_ENABLE(fpu-x86,AC_HELP_STRING([--disable-fpu-x86],[Disable x86 assembly fpu core]),,enable_fpu_x86=yes)
 AC_ARG_ENABLE(fpu-x64,AC_HELP_STRING([--disable-fpu-x64],[Disable x64 assembly fpu core]),,enable_fpu_x64=yes)
-AC_MSG_CHECKING(whether the x86/x64 assembly fpu core will be enabled) 
-if test x$enable_fpu_x86 = xno -o x$enable_fpu_x64 = xno; then 
+AC_MSG_CHECKING(whether the x86/x64 assembly fpu core will be enabled)
+if test x$enable_fpu_x86 = xno -o x$enable_fpu_x64 = xno; then
    AC_MSG_RESULT(no)
 else
   if test x$enable_fpu = xyes; then
@@ -1244,8 +1244,8 @@ fi
 dnl FEATURE: Whether to enable unaligned memory access
 AH_TEMPLATE(C_UNALIGNED_MEMORY,[Define to 1 to use a unaligned memory access])
 AC_ARG_ENABLE(unaligned_memory,AC_HELP_STRING([--disable-unaligned-memory],[Disable unaligned memory access]),,enable_unaligned_memory=yes)
-AC_MSG_CHECKING(whether to enable unaligned memory access) 
-if test x$enable_unaligned_memory = xyes -a x$c_unalignedmemory = xyes; then 
+AC_MSG_CHECKING(whether to enable unaligned memory access)
+if test x$enable_unaligned_memory = xyes -a x$c_unalignedmemory = xyes; then
   AC_DEFINE(C_UNALIGNED_MEMORY,1)
   AC_MSG_RESULT(yes)
 else
@@ -1294,7 +1294,7 @@ AC_MSG_CHECKING([whether screenshots will be enabled])
 if test x$have_png_lib = xyes -a x$have_png_h = xyes ; then
     LIBS="$LIBS -lpng -lz"
     AC_DEFINE(C_LIBPNG,1)
-    if test x$enable_screenshots = xyes; then 
+    if test x$enable_screenshots = xyes; then
         AC_DEFINE(C_SSHOT,1)
         AC_MSG_RESULT([yes])
     else
@@ -1467,7 +1467,7 @@ if test x$enable_d3d9 = xyes; then
     case "$host" in
         *-*-cygwin* | *-*-mingw32*)
         if test x$have_d3d9_h = xyes -a x$have_d3dx9math_h = xyes ; then
-	    do_d3d=1
+      do_d3d=1
             AC_MSG_RESULT(yes)
             AH_TEMPLATE(C_DIRECT3D,[Define to 1 to enable Direct3D 9 display output support])
             AC_DEFINE(HAVE_D3D9_H,1)
@@ -1489,7 +1489,7 @@ fi
 
 AM_CONDITIONAL(C_DIRECT3D, test x"$do_d3d" = x"1")
 
-if test "x$SDL_STRING" = "xSDL2"; then 
+if test "x$SDL_STRING" = "xSDL2"; then
 dnl FEATURE: Direct3D11 support on Windows
 AC_MSG_CHECKING([for D3D11 support])
 
@@ -1573,7 +1573,7 @@ fi
 
 AM_CONDITIONAL(MACOS_UNIVERSAL, [ test x$enable_universal = xyes ])
 
-AC_CONFIG_FILES([ 
+AC_CONFIG_FILES([
 Makefile
 src/Makefile
 src/cpu/Makefile
