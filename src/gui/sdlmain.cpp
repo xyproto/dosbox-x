@@ -4033,7 +4033,7 @@ static void GUI_StartUp() {
 #endif
 
 #if !defined(C_EMSCRIPTEN)//FIXME: Shutdown causes problems with Emscripten
-    MAPPER_AddHandler(KillSwitch,MK_f9,MMOD1,"shutdown","Quit from DOSBox-X", &item); /* KEEP: Most DOSBox-X users may have muscle memory for this */
+    MAPPER_AddHandler(KillSwitch,MK_nothing,0,"shutdown","Quit from DOSBox-X", &item);
     item->set_text("Quit from DOSBox-X");
 #endif
 
@@ -6102,6 +6102,13 @@ void GFX_Events() {
             case SDL_WINDOWEVENT_RESIZED:
                 GFX_HandleVideoResize(event.window.data1, event.window.data2);
                 continue;
+#if defined(C_SDL3)
+            case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+            case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+                if (sdl.desktop.fullscreen != (event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN))
+                    GFX_SwitchFullScreen();
+                continue;
+#endif
             case SDL_WINDOWEVENT_EXPOSED:
                 if (sdl.desktop.type == SCREEN_GAMELINK) break;
                 if (sdl.draw.callback) sdl.draw.callback( GFX_CallBackRedraw );
