@@ -620,8 +620,14 @@ case "$host" in
        AC_DEFINE(C_OPENGL,1)
        ;;
     *)
-       pkg-config --exists gl; RES=$?
+       pkg-config --exists opengl; RES=$?
        if test x$RES = x0; then
+         AC_MSG_RESULT(yes)
+         CFLAGS="$CFLAGS "`pkg-config opengl --cflags`
+         CPPFLAGS="$CPPFLAGS "`pkg-config opengl --cflags`
+         LIBS="$LIBS "`pkg-config opengl --libs`
+         AC_DEFINE(C_OPENGL,1)
+       elif pkg-config --exists gl; then
          AC_MSG_RESULT(yes)
          CFLAGS="$CFLAGS "`pkg-config gl --cflags`
          CPPFLAGS="$CPPFLAGS "`pkg-config gl --cflags`
