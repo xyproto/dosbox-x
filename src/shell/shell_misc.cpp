@@ -1051,6 +1051,16 @@ void DOS_Shell::InputCommand(char * line) {
                 DOS_BreakFlag = false; // clear break flag so the next program doesn't get hit with it
                 DOS_BreakConioFlag = false;
                 break;
+            case 0x04:				/* Ctrl-D on an empty line exits */
+                if (str_len == 0) {
+                    strcpy(line, "exit");
+                    str_len = str_index = 4;
+                    uint16_t a = 4;
+                    DOS_WriteFile(STDOUT, reinterpret_cast<uint8_t*>(line), &a);
+                    if(!echo) { outc('\r'); outc('\n'); }
+                    size=0;
+                }
+                break;
             case 0x0d:				/* Don't care, and return */
             {
                 uint16_t a = str_len - str_index;
