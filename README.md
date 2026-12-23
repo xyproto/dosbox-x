@@ -7,4 +7,4 @@ It has patches applied for use in the Tiny Hat distro.
 ### General info
 
 * License: GPL2
-* Version: 2026.11.28
+* Version: 2026.12.23
