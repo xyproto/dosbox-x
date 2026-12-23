@@ -19,7 +19,7 @@ res_DATA = \
 	../contrib/fonts/wqy_12pt.bdf \
 	../contrib/fonts/Nouveau_IBM.ttf \
 	../contrib/fonts/SarasaGothicFixed.ttf \
-	../CHANGELOG
+	../doc/CHANGELOG
 
 if HAVE_WINDRES
 ico_stuff = winres.rc

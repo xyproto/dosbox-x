@@ -9674,7 +9674,7 @@ int main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
         else {
             const char* env_driver = getenv("SDL_VIDEODRIVER");
             if(!env_driver || !*env_driver) {
-#if defined(LINUX)
+#if defined(LINUX) && !defined(C_SDL3)
                 static char default_sdl_videodriver[] = "SDL_VIDEODRIVER=x11";
                 putenv(default_sdl_videodriver); // default to x11 (xwayland) on Linux
 #elif defined(WIN32)
