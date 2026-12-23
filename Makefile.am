@@ -145,7 +145,7 @@ install: src/dosbox-x
 	mkdir -p $(DESTDIR)$(prefix)/share/dosbox-x/drivez
 	mkdir -p $(DESTDIR)$(prefix)/share/dosbox-x/glshaders
 	mkdir -p $(DESTDIR)$(prefix)/share/dosbox-x/languages
-	install -m 644 $(srcdir)/CHANGELOG $(DESTDIR)$(prefix)/share/dosbox-x
+	install -m 644 $(srcdir)/doc/CHANGELOG $(DESTDIR)$(prefix)/share/dosbox-x
 	install -m 644 $(srcdir)/contrib/fonts/FREECG98.BMP $(DESTDIR)$(prefix)/share/dosbox-x
 	install -m 644 $(srcdir)/dosbox-x.reference.conf $(DESTDIR)$(prefix)/share/dosbox-x
 	install -m 644 $(srcdir)/dosbox-x.reference.full.conf $(DESTDIR)$(prefix)/share/dosbox-x
