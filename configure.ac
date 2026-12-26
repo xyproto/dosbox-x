@@ -1,5 +1,5 @@
 dnl Init.
-AC_INIT(dosbox-x,2026.12.23,[https://github.com/xyproto/dosbox-x/issues],[],[https://dosbox-x.com])
+AC_INIT(dosbox-x,2026.12.26,[https://github.com/xyproto/dosbox-x/issues],[],[https://dosbox-x.com])
 COPYRIGHT_YEAR=`echo $PACKAGE_VERSION | cut -c1-4`
 AC_SUBST([COPYRIGHT_YEAR])
 AC_PREREQ(2.60)
@@ -1301,7 +1301,7 @@ fi
 
 AC_MSG_CHECKING([whether TCP Monitor is enabled])
 if test x$enable_monitor = xyes ; then
-  if test x$have_sdl_net_lib = xyes 
+  if test x$have_sdl_net_lib = xyes
      test x$have_sdl2_net_lib = xyes ; then
        AC_MSG_RESULT([yes (TCP or Unix Domain Socket)])
   elif test LINUX ; then
@@ -1655,4 +1655,3 @@ AC_OUTPUT
 
 # HACK: it's a script...
 chmod +x make-rpm.sh
-
