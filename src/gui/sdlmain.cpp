@@ -1941,7 +1941,7 @@ SDL_Window* GFX_SetSDLWindowMode(uint16_t width, uint16_t height, SCREEN_TYPES s
     if (GFX_IsFullscreen()) {
 #if defined(C_SDL3)
         SDL_DisplayMode displayMode;
-        if (isModeswicthSet &&
+        if (GFX_IsModeswitch() &&
             SDL_GetClosestFullscreenDisplayMode(SDL_GetDisplayForWindow(sdl.window), width, height, 0.0f, false, &displayMode))
             SDL_SetWindowFullscreenMode(sdl.window, &displayMode);
         else

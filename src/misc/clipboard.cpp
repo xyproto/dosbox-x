@@ -943,7 +943,7 @@ bool DOS_ClipboardGetUTF8(std::string &out) {
 }
 
 bool DOS_ClipboardSetUTF8(const std::string &text) {
-    return SDL_SetClipboardText(text.c_str()) == 0;
+    return !SDL_FAILED(SDL_SetClipboardText(text.c_str()));
 }
 #else
 bool DOS_ClipboardGetUTF8(std::string &) { return false; }

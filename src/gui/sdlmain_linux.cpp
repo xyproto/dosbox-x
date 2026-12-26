@@ -727,9 +727,14 @@ void Linux_GetWindowDPI(ScreenSizeInfo &info) {
 #if defined(C_SDL2)
     /* Only the X11 path above knows the screen size. Ask SDL on Wayland and other video drivers. */
     if (info.screen_dimensions_pixels.width <= 0 || info.screen_dimensions_pixels.height <= 0) {
-        int display = SDL_GetWindowDisplayIndex(GFX_GetSDLWindow());
         SDL_Rect r;
+#if defined(C_SDL3)
+        SDL_DisplayID display = SDL_GetDisplayForWindow(GFX_GetSDLWindow());
+        if (SDL_GetDisplayBounds(display != 0 ? display : SDL_GetPrimaryDisplay(), &r)) {
+#else
+        int display = SDL_GetWindowDisplayIndex(GFX_GetSDLWindow());
         if (SDL_GetDisplayBounds(display >= 0 ? display : 0, &r) == 0) {
+#endif
             info.screen_position_pixels.x        = r.x;
             info.screen_position_pixels.y        = r.y;
             info.screen_dimensions_pixels.width  = r.w;
@@ -766,6 +771,7 @@ void Linux_GetDesktopResolution(int *width,int *height) {
 
 #if defined(C_SDL2)
     SDL_Window* GFX_GetSDLWindow(void);
+#if !defined(C_SDL3)
     const char *driver = SDL_GetCurrentVideoDriver();
     if (driver != NULL && strcmp(driver,"x11") != 0) {
         int display = SDL_GetWindowDisplayIndex(GFX_GetSDLWindow());
@@ -776,6 +782,7 @@ void Linux_GetDesktopResolution(int *width,int *height) {
             return;
         }
     }
+#endif
 
     if (SDL_GetWindowWMInfo(GFX_GetSDLWindow(),&wminfo) >= 0) {
 # if C_X11
