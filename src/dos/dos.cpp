@@ -4417,10 +4417,17 @@ public:
 				dos.breakcheck=true;
 			else if (!strcasecmp(dosbreak, "off"))
 				dos.breakcheck=false;
-# if defined(WIN32)
 			const char *numlock = config_section->Get_string("numlock");
+# if defined(WIN32)
 			if ((!strcasecmp(numlock, "off")&&startup_state_numlock) || (!strcasecmp(numlock, "on")&&!startup_state_numlock))
 				SetNumLock();
+# else
+			if (!IS_PC98_ARCH && (!strcasecmp(numlock, "on") || !strcasecmp(numlock, "off"))) {
+				const bool on = !strcasecmp(numlock, "on");
+				const uint8_t flags = mem_readb(BIOS_KEYBOARD_FLAGS1), leds = mem_readb(BIOS_KEYBOARD_LEDS);
+				mem_writeb(BIOS_KEYBOARD_FLAGS1, on ? flags | BIOS_KEYBOARD_FLAGS1_NUMLOCK_ACTIVE : flags & ~BIOS_KEYBOARD_FLAGS1_NUMLOCK_ACTIVE);
+				mem_writeb(BIOS_KEYBOARD_LEDS, on ? leds | BIOS_KEYBOARD_LEDS_NUM_LOCK : leds & ~BIOS_KEYBOARD_LEDS_NUM_LOCK);
+			}
 # endif
 		}
 #endif

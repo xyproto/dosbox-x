@@ -5992,9 +5992,36 @@ bool gfx_in_mapper = false;
 #define DB_POLLSKIP 1
 #endif
 
+#if defined(C_SDL2) && !defined(WIN32)
+static bool numlock_key_down = false;
+static Uint32 numlock_key_ticks = 0;
+
+static void SyncNumLockWithHost() {
+    static int last = -1;
+    if (IS_PC98_ARCH || SDL_GetKeyboardFocus() == NULL || numlock_key_down) return;
+    const int host = (SDL_GetModState() & KMOD_NUM) ? 1 : 0;
+    if (host == last || (numlock_key_ticks != 0 && GetTicks() - numlock_key_ticks < 500)) return;
+    if (RunningProgram == "LOADLIN" || !IsSafeToMemIOOnBehalfOfGuest()) return;
+    if (last < 0) {
+        const Section_prop *section = static_cast<Section_prop *>(control->GetSection("config"));
+        const std::string numlock = section != NULL ? section->Get_string("numlock") : "";
+        if (numlock == "on" || numlock == "off") {
+            last = host;
+            return;
+        }
+    }
+    last = host;
+    const uint8_t flags = mem_readb(BIOS_KEYBOARD_FLAGS1), leds = mem_readb(BIOS_KEYBOARD_LEDS);
+    mem_writeb(BIOS_KEYBOARD_FLAGS1, host ? flags | BIOS_KEYBOARD_FLAGS1_NUMLOCK_ACTIVE : flags & ~BIOS_KEYBOARD_FLAGS1_NUMLOCK_ACTIVE);
+    mem_writeb(BIOS_KEYBOARD_LEDS, host ? leds | BIOS_KEYBOARD_LEDS_NUM_LOCK : leds & ~BIOS_KEYBOARD_LEDS_NUM_LOCK);
+}
+#endif
 
 void GFX_Events() {
     CheckMapperKeyboardLayout();
+#if defined(C_SDL2) && !defined(WIN32)
+    SyncNumLockWithHost();
+#endif
 #if defined(C_SDL2) /* SDL 2.x---------------------------------- */
     //Don't poll too often. This can be heavy on the OS, especially Macs.
     //In idle mode 3000-4000 polls are done per second without this check.
@@ -6417,6 +6444,12 @@ void GFX_Events() {
 #endif
         case SDL_KEYDOWN:
         case SDL_KEYUP:
+#if defined(C_SDL2) && !defined(WIN32)
+            if (SDL_KEYSYM(event.key).scancode == SDL_SCANCODE_NUMLOCKCLEAR) {
+                numlock_key_down = event.type == SDL_KEYDOWN;
+                numlock_key_ticks = GetTicks();
+            }
+#endif
             if (sdl.desktop.type == SCREEN_GAMELINK) break;
 #if defined (WIN32) || defined(MACOSX) || defined(C_SDL2)
             if (SDL_KEYSYM_SYM(event.key)==SDLK_LALT) sdl.laltstate = event.key.type;
