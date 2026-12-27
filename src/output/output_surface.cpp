@@ -63,6 +63,72 @@ static void OUTPUT_SURFACE_SetMinimumSize(int width, int height)
     SDL_SetWindowMinimumSize(sdl.window, width, height);
 }
 
+static const int OUTPUT_SURFACE_MaxCrop = 8;
+
+static bool OUTPUT_SURFACE_FitPicture()
+{
+#if defined(C_SDL3)
+#if C_XBRZ
+    if (sdl_xbrz.enable)
+        return false;
+#endif
+#if C_SURFACE_POSTRENDER_ASPECT
+    if (render.aspect == ASPECT_NEAREST || render.aspect == ASPECT_BILINEAR)
+        return false;
+#endif
+    int top = 0;
+#if DOSBOXMENU_TYPE == DOSBOXMENU_SDLDRAW
+    if (!GFX_IsFullscreen() && mainMenu.isVisible())
+        top = (int)mainMenu.menuBox.h;
+#endif
+    const int room_w = sdl.surface->w;
+    const int room_h = sdl.surface->h - top;
+    const int draw_w = (int)sdl.draw.width;
+    const int draw_h = (int)sdl.draw.height;
+    if (room_w <= 0 || room_h <= 0 || draw_w <= 0 || draw_h <= 0)
+        return false;
+
+    sdl.blit.surface = SDL_CreateSurface(draw_w, draw_h, sdl.surface->format);
+    if (sdl.blit.surface == NULL)
+        return false;
+
+    int width = min(draw_w, room_w);
+    int height = min(draw_h, room_h);
+    if (draw_w - width > OUTPUT_SURFACE_MaxCrop || draw_h - height > OUTPUT_SURFACE_MaxCrop) {
+        if ((int64_t)room_w * draw_h < (int64_t)room_h * draw_w)
+            height = max(1, (int)((int64_t)draw_h * width / draw_w));
+        else
+            width = max(1, (int)((int64_t)draw_w * height / draw_h));
+    }
+    sdl.clip.x = (room_w - width) / 2;
+    sdl.clip.y = top + (room_h - height) / 2;
+    sdl.clip.w = width;
+    sdl.clip.h = height;
+    return true;
+#else
+    return false;
+#endif
+}
+
+#if defined(C_SDL3)
+static void OUTPUT_SURFACE_ShowFittedPicture()
+{
+    SDL_Surface *window_surface = SDL_GetWindowSurface(sdl.window);
+    if (window_surface == NULL)
+        return;
+    sdl.surface = window_surface;
+    const int crop_w = (int)sdl.draw.width - sdl.clip.w;
+    const int crop_h = (int)sdl.draw.height - sdl.clip.h;
+    if (crop_w <= OUTPUT_SURFACE_MaxCrop && crop_h <= OUTPUT_SURFACE_MaxCrop) {
+        SDL_Rect part = { crop_w / 2, crop_h / 2, sdl.clip.w, sdl.clip.h };
+        SDL_BlitSurface(sdl.blit.surface, &part, sdl.surface, &sdl.clip);
+    }
+    else
+        SDL_BlitSurfaceScaled(sdl.blit.surface, NULL, sdl.surface, &sdl.clip, SDL_SCALEMODE_LINEAR);
+    SDL_UpdateWindowSurface(sdl.window);
+}
+#endif
+
 Bitu OUTPUT_SURFACE_SetSize()
 {
     Bitu bpp = 0;
@@ -248,7 +314,7 @@ Bitu OUTPUT_SURFACE_SetSize()
      *
      *          To avoid this crash, disable rendering until the window is big enough again. */
     if (sdl.surface->w < (sdl.clip.x+sdl.clip.w) || sdl.surface->h < (sdl.clip.y+sdl.clip.h))
-        sdl.window_too_small = true;
+        sdl.window_too_small = !OUTPUT_SURFACE_FitPicture();
     else
         sdl.window_too_small = false;
 
@@ -754,6 +820,17 @@ void OUTPUT_SURFACE_EndUpdate(const uint16_t *changedLines)
     else
 #endif /*C_SURFACE_POSTRENDER_ASPECT*/
     {
+#if defined(C_SDL3)
+        if (sdl.blit.surface) {
+            if (SDL_MUSTLOCK(sdl.blit.surface))
+                SDL_UnlockSurface(sdl.blit.surface);
+            if (changedLines == NULL || (!sdl.must_redraw_all && changedLines[0] == sdl.draw.height))
+                return;
+            if (!menu.hidecycles && !sdl.desktop.fullscreen) frames++;
+            OUTPUT_SURFACE_ShowFittedPicture();
+            return;
+        }
+#endif
         if (SDL_MUSTLOCK(sdl.surface)) {
             if (sdl.blit.surface) {
                 SDL_UnlockSurface(sdl.blit.surface);
