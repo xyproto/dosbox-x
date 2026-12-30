@@ -5455,6 +5455,7 @@ void MAPPER_RunInternal() {
     if(menu.maxwindow) ShowWindow(GetHWND(), SW_RESTORE);
 #endif
     int cursor = GFX_ShowCursor(SDL_QUERY);
+    GFX_CursorInMenus(true);
     GFX_ShowCursor(SDL_ENABLE);
     bool mousetoggle=false;
     if(mouselocked) {
@@ -5561,6 +5562,7 @@ void MAPPER_RunInternal() {
     SDL_JoystickEventState(SDL_DISABLE);
 #endif
     if((mousetoggle && !mouselocked) || (!mousetoggle && mouselocked)) GFX_CaptureMouse();
+    GFX_CursorInMenus(false);
     GFX_ShowCursor(cursor);
     DOSBox_RefreshMenu();
     CenterWindow();

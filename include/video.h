@@ -74,6 +74,7 @@ void GFX_LosingFocus(void);
 
 bool GFX_IsFullscreen(void);
 int GFX_ShowCursor(int toggle);
+void GFX_CursorInMenus(bool enter);
 void GFX_SwitchLazyFullscreen(bool lazy);
 bool GFX_LazyFullscreenRequested(void);
 void GFX_SwitchFullscreenNoReset(void);

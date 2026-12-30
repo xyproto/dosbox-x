@@ -1207,6 +1207,8 @@ void GFX_SetTitle(int32_t cycles, int frameskip, Bits timing, bool paused) {
 #if C_DEBUG
     if (IsDebuggerActive()) strcat(title," DEBUGGER");
 #endif
+    const char *wanted = getenv("DOSBOX_TITLE");
+    if (wanted && *wanted) snprintf(title, sizeof(title), "%s%s", wanted, paused ? " PAUSED" : "");
 #if defined(C_SDL2)
     SDL_SetWindowTitle(sdl.window,title);
 #else
@@ -5728,13 +5730,28 @@ void GFX_LosingFocus(void) {
     DoExtendedKeyboardHook(false);
 }
 
+#if defined(C_SDL3)
+static int cursor_wanted = SDL_ENABLE;
+static int cursor_menus = 0;
+#endif
+
 int GFX_ShowCursor(int toggle) {
 #if defined(C_SDL3)
-    if (toggle == SDL_ENABLE) SDL_ShowCursor();
-    else if (toggle == SDL_DISABLE) SDL_HideCursor();
-    return SDL_CursorVisible() ? SDL_ENABLE : SDL_DISABLE;
+    if (toggle == SDL_ENABLE || toggle == SDL_DISABLE) cursor_wanted = toggle;
+    if (cursor_wanted == SDL_ENABLE && (cursor_menus > 0 || !IsFullscreen())) SDL_ShowCursor();
+    else SDL_HideCursor();
+    return cursor_wanted;
 #else
     return SDL_ShowCursor(toggle);
+#endif
+}
+
+void GFX_CursorInMenus(bool enter) {
+#if defined(C_SDL3)
+    cursor_menus += enter ? 1 : -1;
+    GFX_ShowCursor(SDL_QUERY);
+#else
+    (void)enter;
 #endif
 }
 
@@ -6017,8 +6034,15 @@ static void SyncNumLockWithHost() {
 }
 #endif
 
+#if !defined(WIN32)
+void PollStateFile();
+#endif
+
 void GFX_Events() {
     CheckMapperKeyboardLayout();
+#if !defined(WIN32)
+    PollStateFile();
+#endif
 #if defined(C_SDL2) && !defined(WIN32)
     SyncNumLockWithHost();
 #endif
@@ -6191,6 +6215,7 @@ void GFX_Events() {
             case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
                 if (sdl.desktop.fullscreen != (event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN))
                     GFX_SwitchFullScreen();
+                GFX_ShowCursor(SDL_QUERY);
                 continue;
 #endif
             case SDL_WINDOWEVENT_EXPOSED:

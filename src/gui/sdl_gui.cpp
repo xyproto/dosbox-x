@@ -455,6 +455,7 @@ static GUI::ScreenSDL *UI_Startup(GUI::ScreenSDL *screen) {
     }
 
     cursor = GFX_ShowCursor(SDL_QUERY);
+    GFX_CursorInMenus(true);
     GFX_ShowCursor(SDL_ENABLE);
 
     mousetoggle = mouselocked;
@@ -647,6 +648,7 @@ static void UI_Shutdown(GUI::ScreenSDL *screen) {
 
     // clean up
     if (mousetoggle) GFX_CaptureMouse();
+    GFX_CursorInMenus(false);
     GFX_ShowCursor(cursor);
     if (background != NULL) {
         SDL_FreeSurface(background);
